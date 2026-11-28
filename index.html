@@ -452,6 +452,7 @@
   body.has-tabs{padding-bottom:90px}
   .page{display:none}
   .page.active{display:flex;flex-direction:column;gap:18px}
+.archive-nav{margin:12px 0;display:grid;gap:8px}.archive-nav button,.archive-nav select{font:inherit;color:inherit;background:var(--card,white);border:1px solid var(--line);border-radius:10px;padding:8px;min-height:42px}.archive-nav [aria-pressed=true]{font-weight:bold;border-color:currentColor}.period-picker{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:6px}.period-picker select{width:100%;min-width:0}.archive-nav button:disabled{opacity:.4}.weekly-thumb{width:40px;height:40px;object-fit:cover;vertical-align:middle;border-radius:7px}.weekly-review>details{margin:.7em 0}.dbar summary{cursor:pointer}
 </style>
 </head>
 <body>
@@ -615,9 +616,16 @@
       <div class="archive-bar">
         <button id="weekArcBtn">📂 归档本周</button>
         <button id="arcBtn">📂 归档本月</button>
-        <span id="arcStatus" style="font-size:11px;color:#6a9a7c;display:none">✅ 已归档</span>
-        <select id="weekArcSel"><option value="">翻阅往周…</option></select>
-        <select id="arcSel"><option value="">翻阅往期…</option></select>
+      </div>
+      <div class="archive-nav">
+        <div role="group" aria-label="归档周期"><button id="navWeek" aria-pressed="false">按周</button> <button id="navMonth" aria-pressed="true">按月</button></div>
+        <div class="period-picker">
+          <button id="prevPeriod" aria-label="上一期">‹</button>
+          <select id="weekArcSel" aria-label="选择归档周" hidden></select>
+          <select id="arcSel" aria-label="选择归档月"></select>
+          <button id="nextPeriod" aria-label="下一期">›</button>
+        </div>
+        <small id="arcStatus"></small>
       </div>
       <div class="past" id="past"></div>
     </section>
@@ -685,14 +693,19 @@ const _idb = (() => {
     return p;
   }
   return {
-    get(k) {
-      return open().then(db => new Promise(ok => {
-        try { const t = db.transaction(ST, 'readonly');
-          const r = t.objectStore(ST).get('wb_' + k);
-          r.onsuccess = () => ok(r.result ? JSON.parse(r.result) : null);
-          r.onerror = () => ok(null);
-        } catch (e) { ok(null); }
-      })).catch(() => null);
+    async get(k, strict=false) {
+      try {
+        const db = await open();
+        const raw = await new Promise((resolve,reject)=>{
+          const request=db.transaction(ST,'readonly').objectStore(ST).get('wb_'+k);
+          request.onsuccess=()=>resolve(request.result);
+          request.onerror=()=>reject(request.error);
+        });
+        return raw ? JSON.parse(raw) : null;
+      } catch(err) {
+        if(strict) throw err;
+        return null;
+      }
     },
     set(k, v) {
       open().then(db => {
@@ -857,7 +870,7 @@ function resetRepeat(){
   wishes.forEach(w=>{if(w.repeat&&w.weekKey!==cw){done[w.id]=false;timed[w.id]=0;w.weekKey=cw;changed=true;}});
   if(changed)saveWishes();
 }
-resetRepeat();
+if (store.get('lastWeekKey','') === weekKey(new Date())) resetRepeat();
 
 let dragId=null;
 function buildItem(w){
@@ -978,31 +991,24 @@ function mix(a,b,t){
 let books=store.get('books',[]);
 books.forEach(b=>{if(!b.sessions)b.sessions=[];if(!b.totalMins)b.totalMins=b.sessions.reduce((a,s)=>a+s.mins,0);});
 // 照片/封面/归档存 IndexedDB：异步加载后渲染；首次从 localStorage 迁移到 IDB 并移除
-Promise.all([
-  _idb.get('photos').then(p=>{
-    const lp=store.get('photos',null);
-    if(lp){_idb.set('photos',lp);localStorage.removeItem('wb_photos');return lp;}
-    return p||{};
-  }),
-  _idb.get('covers').then(c=>c||{}),
-  _idb.get('archive').then(a=>{
-    const la=store.get('archive',null);
-    if(la){_idb.set('archive',la);localStorage.removeItem('wb_archive');return la;}
-    return a||{};
-  }),
-  _idb.get('weekArchive').then(w=>{
-    const lw=store.get('weekArchive',null);
-    if(lw){_idb.set('weekArchive',lw);localStorage.removeItem('wb_weekArchive');return lw;}
-    return w||{};
-  })
-]).then(([p,c,a,w])=>{
+async function loadArchiveData(key){
+  const saved = await _idb.get(key,true);
+  const legacy = store.get(key,null);
+  if(!legacy) return saved || {};
+  await _idb.writeBackup({['wb_'+key]:JSON.stringify(legacy)});
+  localStorage.removeItem('wb_'+key);
+  return legacy;
+}
+$('#arcBtn').disabled = $('#weekArcBtn').disabled = true;
+Promise.all(['photos','covers','archive','weekArchive'].map(loadArchiveData)).then(([p,c,a,w])=>{
   photos=p;covers=c;archive=a;weekArchive=w;
   renderWishes();
   renderDash();
   refreshArcSel();
   refreshWeekArcSel();
-  checkNewWeek();
-}).catch(()=>{renderWishes();});
+  $('#arcBtn').disabled = $('#weekArcBtn').disabled = false;
+  return checkNewWeek();
+}).catch(()=>{renderWishes();$('#arcStatus').textContent='归档读取失败，请重新打开工作台后再保存。';});
 
 /* 添加小事 */
 let cg='art',ccount='1';
@@ -1091,17 +1097,42 @@ const $dr=$('#dailyReflect');if($dr){$dr.value=reflection;
   $dr.oninput=()=>{reflection=$dr.value;store.set('reflection',reflection);};}
 
 /* ---------- 月度归档 ---------- */
+function selectArchiveMode(mode) {
+  const weekly = mode === 'week';
+  $('#weekArcSel').hidden = !weekly;
+  $('#arcSel').hidden = weekly;
+  $('#navWeek').setAttribute('aria-pressed',String(weekly));
+  $('#navMonth').setAttribute('aria-pressed',String(!weekly));
+}
+function activePeriodSelect(){return $('#arcSel').hidden ? $('#weekArcSel') : $('#arcSel');}
+function updateArchiveNav(){
+  const sel = activePeriodSelect();
+  const snap = (sel.id==='arcSel'? archive : weekArchive)[sel.value];
+  $('#prevPeriod').disabled = sel.selectedIndex >= sel.options.length-1;
+  $('#nextPeriod').disabled = sel.selectedIndex <= 1;
+  $('#arcStatus').textContent = snap?.at ? '该期保存于 '+new Date(snap.at).toLocaleString() : '';
+}
+function browseArchive(mode){
+  selectArchiveMode(mode);
+  const sel = activePeriodSelect();
+  if(!sel.value && sel.options.length>1) sel.selectedIndex=1;
+  sel.dispatchEvent(new Event('change'));
+  updateArchiveNav();
+}
+$('#navWeek').onclick=()=>browseArchive('week');
+$('#navMonth').onclick=()=>browseArchive('month');
+for(const [id,delta] of [['prevPeriod',1],['nextPeriod',-1]]){
+  $('#'+id).onclick=()=>{
+    const sel=activePeriodSelect();
+    sel.selectedIndex+=delta;
+    sel.dispatchEvent(new Event('change'));
+  };
+}
 function refreshArcSel(){
   const arc=archive;const sel=$('#arcSel');
-  sel.innerHTML='<option value="">翻阅往期…</option>'+
+  sel.innerHTML='<option value="">选择月份…</option>'+
     Object.keys(arc).sort().reverse().map(k=>`<option value="${k}">${k}</option>`).join('');
-  // 显示本月归档状态
-  const mk=monthKey(new Date());const cur=arc[mk];
-  const st=$('#arcStatus');
-  if(cur&&cur.at){
-    const d=new Date(cur.at);const ds=`${d.getMonth()+1}月${d.getDate()}日`;
-    st.textContent=`✅ 本月已归档（${ds}）`;st.style.display='';
-  } else {st.style.display='none';}
+  updateArchiveNav();
 }
 $('#arcBtn').onclick=()=>{
   const k=monthKey(new Date());const arc=archive;
@@ -1127,11 +1158,30 @@ function archiveDetails(a, focus) {
   const focusRows = focus.entries.map(([name, minutes]) => esc(name)+' · '+minutes+' 分钟');
   const books = (a.bookSnap || []).map(b => {
     const logs = (b.sessions || []).map(s=>esc(new Date(s.ts).toLocaleDateString())+' · '+Number(s.mins)+' 分钟');
-    return esc(b.title)+(b.progress?' · '+esc(b.progress):'')+' · 累计 '+Number(b.totalMins || 0)+' 分钟'+(logs.length?'<br>当期阅读：'+logs.join('，'):'')+(b.note?'<br>'+esc(b.note):'');
+    return esc(b.title)+(b.progress?' · '+esc(b.progress):'')+' · '+readingTimeLabel(b)+(logs.length?'<br>当期阅读：'+logs.join('，'):'')+(b.note?'<br>'+esc(b.note):'');
   });
   return list('当期专注明细', focusRows)+list('归档时打卡状态', wishes)+list('阅读明细', books);
 }
+function monthWeekReview(month) {
+  const rows = Object.entries(weekArchive).sort(([a],[b])=>a.localeCompare(b)).map(([key,week])=>{
+    const start = new Date(key+'T12:00:00');
+    const end = new Date(start); end.setDate(end.getDate()+6);
+    if (key.slice(0,7)>month || monthKey(end)<month) return '';
+    const texts=(week.bless||[]).filter(Boolean);
+    const pictures=Object.values(week.photos||{}).flat();
+    const thumb=pictures.length ? '<img class="weekly-thumb" alt="" src="'+esc(pictures[0])+'"> ' : '';
+    const minutes=(week.sessions||[]).filter(s=>monthKey(new Date(s.ts))===month).reduce((sum,s)=>sum+Number(s.mins||0),0);
+    const info=Array.isArray(week.sessions)?'<p>本月内专注 '+minutes+' 分钟</p>':'';
+    const notes=(week.bookSnap||[]).filter(b=>b.note).map(b=>'<p>《'+esc(b.title)+'》 '+esc(b.note)+'</p>').join('');
+    return '<details><summary>'+thumb+key+' 至 '+end.toLocaleDateString()+' · '+esc((texts[0]||week.reflection||'本周回顾').slice(0,24))+'</summary>'+info+
+      texts.map(t=>'<p>'+esc(t)+'</p>').join('')+(week.reflection?'<p>'+esc(week.reflection)+'</p>':'')+notes+
+      pictures.map(u=>'<img class="weekly-thumb" loading="lazy" src="'+esc(u)+'" alt="周归档照片">').join('')+
+      '<p><button type="button" data-open-week="'+esc(key)+'">打开这周归档</button></p></details>';
+  }).join('');
+  return rows ? '<section class="weekly-review"><h3>逐周回顾</h3>'+rows+'</section>' : '';
+}
 function showPast(k){
+  selectArchiveMode('month');
   $('#weekArcSel').value='';
   const focus = renderDash();
   const a=archive[k];if(!a)return;
@@ -1150,10 +1200,14 @@ function showPast(k){
     html+=`<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line);font-size:12px;color:var(--ink-soft)">📖 ${bs.length} 本 · 已登记阅读计时 ${bm}min${bd?' · 读完 '+bd+' 本':''}</div>`;
   }
   $('#past').innerHTML=html+archiveDetails(a, focus)+(a.reflection?'<p>💭 '+esc(a.reflection)+'</p>':'');
+  $('#past').insertAdjacentHTML('beforeend',monthWeekReview(k));
+  $('#past').querySelectorAll('[data-open-week]').forEach(button=>button.onclick=()=>{
+    $('#weekArcSel').value=button.dataset.openWeek;showWeekPast(button.dataset.openWeek);
+  });
   if(pl.length){
     const urls=pl.map(p=>p.url);
     const bindPastPhotos=()=>{
-      $('#past').querySelectorAll('img').forEach(im=>im.onclick=()=>{
+      $('#past').querySelectorAll('img[data-i]').forEach(im=>im.onclick=()=>{
         viewPhotos(urls,{deletable:true,
           onDelete:(updatedUrls)=>{
             const newPl=pl.filter(p=>updatedUrls.includes(p.url));
@@ -1179,7 +1233,7 @@ function showPast(k){
 refreshArcSel();
 
 /* ---------- 周归档 ---------- */
-function weekArchiveCurrent(wkOverride){
+async function weekArchiveCurrent(wkOverride){
   const wk = wkOverride || weekKey(new Date());
   const weekArc = weekArchive;
   // 本周已归档过 → 覆盖更新（允许重复归档以更新快照）
@@ -1199,7 +1253,7 @@ function weekArchiveCurrent(wkOverride){
       note: b.note, totalMins: b.totalMins, startedAt: b.startedAt, finishedAt: b.finishedAt,
       sessions: (b.sessions || []).filter(s => weekKey(new Date(s.ts)) === wk)
     }));
-  weekArc[wk] = {
+  const snapshot = {
     bless: bless.slice(),
     reflection: store.get('reflection', ''),
     mood: store.get('mood', ''),
@@ -1211,8 +1265,17 @@ function weekArchiveCurrent(wkOverride){
     bookSnap,
     at: Date.now()
   };
-  saveWeekArchive();
-  return wk;
+  const previous = weekArc[wk];
+  if (previous && JSON.stringify({...previous, at:0}) === JSON.stringify({...snapshot, at:0})) return wk;
+  try {
+    const next = {...weekArc, [wk]:snapshot};
+    await _idb.writeBackup({wb_weekArchive:JSON.stringify(next)});
+    weekArchive = next;
+    return wk;
+  } catch {
+    alert('周归档保存失败，请检查可用空间后重试。本周记录仍保留。');
+    return null;
+  }
 }
 
 function resetWeeklyData(){
@@ -1225,6 +1288,10 @@ function resetWeeklyData(){
   store.set('lastWeekKey', weekKey(new Date()));
   done = {}; timed = {}; photos = {};
   bless[0] = ''; bless[1] = ''; bless[2] = '';
+  resetRepeat();
+  $$('.bless textarea').forEach(t=>{t.value='';});
+  $$('.mood').forEach(m=>m.classList.remove('sel'));
+  $('#stMood').textContent='待记录';
   reflection = ''; if($('#dailyReflect'))$('#dailyReflect').value='';
 }
 
@@ -1232,7 +1299,7 @@ function refreshWeekArcSel(){
   const weekArc = weekArchive;
   const sel = $('#weekArcSel');
   if (!sel) return;
-  sel.innerHTML = '<option value="">翻阅往周…</option>' +
+  sel.innerHTML = '<option value="">选择一周…</option>' +
     Object.keys(weekArc).sort().reverse().map(k => {
       const a = weekArc[k];
       const d = new Date(k);
@@ -1241,9 +1308,11 @@ function refreshWeekArcSel(){
       const total = a.wishesSnap ? a.wishesSnap.filter(w => w.count).length : 0;
       return `<option value="${k}">${k} · ${d.getMonth()+1}/${d.getDate()}-${endD.getMonth()+1}/${endD.getDate()} · ${doneCount}/${total}</option>`;
     }).join('');
+  updateArchiveNav();
 }
 
 function showWeekPast(k){
+  selectArchiveMode('week');
   $('#arcSel').value='';
   const focus = renderDash();
   const weekArc = weekArchive;
@@ -1312,8 +1381,9 @@ $('#weekArcBtn').onclick = () => {
       {
         label: '保存快照',
         kind: 'main',
-        onClick: () => {
-          const savedWk = weekArchiveCurrent();
+        onClick: async () => {
+          const savedWk = await weekArchiveCurrent();
+          if (!savedWk) return;
           hideModal();
           refreshWeekArcSel();
           // 短暂高亮提示
@@ -1655,7 +1725,7 @@ function openBookModal(bookId,w){
       <button class="more-act" id="bkCoverDel" style="${cv?'':'display:none'}">🗑 删除封面</button>
     </div>
     <div class="bm-info">
-      <span>累计 <b>${b.totalMins||0}min</b></span><span class="sep">·</span>
+      <span>${readingTimeLabel(b)}</span><span class="sep">·</span>
       <span>${b.sessions?b.sessions.length:0} 次阅读</span>
       <span class="bm-toggle ${b.status==='done'?'on':''}" id="bmToggle"><span>已读完</span><span class="sw"></span></span>
     </div>
@@ -1725,6 +1795,9 @@ function bookStatusBadge(st){
   if(st==='paused')return ['paused','⏸ 暂停'];
   return ['reading','📖 在读'];
 }
+function readingTimeLabel(b){
+  return Number(b.totalMins)>0 ? '已登记阅读 '+Number(b.totalMins)+' 分钟' : '未登记阅读时长';
+}
 function cardHtmlFor(b){
   const st=bookStatusBadge(b.status);
   const fin=b.status==='done'&&b.finishedAt?fmtDate(b.finishedAt).slice(0,10):'—';
@@ -1741,7 +1814,8 @@ function cardHtmlFor(b){
       <span class="rc-badge ${st[0]}">${st[1]}</span>
     </div>
     <div class="rc-meta">
-      <span>累计 <b>${b.totalMins||0}min</b></span>
+      <span>${readingTimeLabel(b)}</span>
+      ${b.progress?'<span>进度 '+esc(b.progress)+'</span>':''}
       <span>读完时间 <b>${fin}</b></span>
     </div>
     ${note}
@@ -1988,6 +2062,9 @@ function finishTimer(){
   if(!running)return;
   running=false;clearInterval(timer);timer=null;left=0;runStartTs=0;updateIdle();
   render();setState('很棒，完成这段专注');saveTimer();
+  if (mode === 'relax') {
+    setState('小憩结束'); stopAmbient(); chime(); return;
+  }
   const mins=Math.round(total/60);
   const add=store.get('focusMin',0)+mins;store.set('focusMin',add);$('#stFocus').textContent=weekFocusMin();
   const w=linkedId?wishes.find(x=>x.id===linkedId):null;
@@ -2063,7 +2140,7 @@ function renderPresets(){
     const isCustom=idx>=DEFAULT_PRESETS.length;
     b.innerHTML=label+' '+min+(isCustom?'<span class="x" title="移除">×</span>':'');
     b.onclick=e=>{if(e.target.classList.contains('x')){custom.splice(idx-DEFAULT_PRESETS.length,1);
-      store.set('customPresets',custom);renderPresets();return;}applyPreset(min);};
+      store.set('customPresets',custom);renderPresets();return;}setMode(isCustom ? mode : label==='☕ 小憩' ? 'relax' : 'focus');applyPreset(min);};
     box.appendChild(b);
   });
   const add=document.createElement('span');add.className='preset add';add.textContent='＋自定义';
@@ -2121,6 +2198,7 @@ window.addEventListener('pageshow',e=>{
 
 /* ---------- 本月专注看板 ---------- */
 function renderDash(){
+  updateArchiveNav();
   const week = $('#weekArcSel').value;
   const month = $('#arcSel').value;
   const snapshot = week ? weekArchive[week] : archive[month];
@@ -2142,7 +2220,11 @@ function renderDash(){
   const entries=Object.entries(byName).sort((a,b)=>b[1]-a[1]);
   const max=entries.length?entries[0][1]:1;
   $('#dashBars').innerHTML = entries.length
-    ? entries.map(([n,m])=>`<div class="dbar"><span class="dn">${esc(n)}</span><span class="dtrack"><i style="width:${Math.round(m/max*100)}%"></i></span><span class="dv">${m}min</span></div>`).join('')
+    ? entries.map(([name,minutes])=>{
+        const logs=ss.filter(s=>(s.name||'自由专注')===name);
+        const rows=logs.map(s=>'<p>'+esc(new Date(s.ts).toLocaleString())+' · '+Number(s.mins)+' 分钟</p>').join('');
+        return '<details><summary class="dbar"><span class="dn">'+esc(name)+'</span><span class="dtrack"><i style="width:'+Math.round(minutes/max*100)+'%"></i></span><span class="dv">'+minutes+'min ›</span></summary>'+rows+'<p>小计 '+minutes+' 分钟</p></details>';
+      }).join('')
     : '<div class="empty" style="padding:8px">这段时间没有可显示的专注记录</div>';
   if (ss.length && (week || month)) {
     const rows = ss.map(s=>'<p>'+esc(new Date(s.ts).toLocaleString())+' · '+esc(s.name)+' · '+Number(s.mins)+' 分钟</p>');
@@ -2154,7 +2236,7 @@ function renderDash(){
 renderDash();
 
 /* ── 新周检测：自动提示归档上周数据 ── */
-function checkNewWeek() {
+async function checkNewWeek() {
   const cw = weekKey(new Date());
   const lastWk = store.get('lastWeekKey', '');
   if (!lastWk) {
@@ -2171,8 +2253,8 @@ function checkNewWeek() {
           {
             label: '归档到上周并开启新周',
             kind: 'main',
-            onClick: () => {
-              weekArchiveCurrent(prevWk); // 用上周的 key 归档
+            onClick: async () => {
+              if (!await weekArchiveCurrent(prevWk)) return;
               resetWeeklyData();
               hideModal();
               sessionStorage.setItem('wb_roll', '1');
@@ -2222,8 +2304,8 @@ function checkNewWeek() {
           {
             label: '归档到上周，开启新周',
             kind: 'main',
-            onClick: function() {
-              weekArchiveCurrent(prevWk);
+            onClick: async () => {
+              if (!await weekArchiveCurrent(prevWk)) return;
               resetWeeklyData();
               hideModal();
               sessionStorage.setItem('wb_roll', '1');
@@ -2250,7 +2332,7 @@ function checkNewWeek() {
   const alreadyArchived = !!weekArc[lastWk];
 
   if (alreadyArchived) {
-    // 已手动归档过，直接重置
+    if (!await weekArchiveCurrent(lastWk)) return;
     resetWeeklyData();
     refreshWeekArcSel();
     renderWishes();
@@ -2266,8 +2348,8 @@ function checkNewWeek() {
       {
         label: '归档并开启新周',
         kind: 'main',
-        onClick: () => {
-          weekArchiveCurrent(lastWk);
+        onClick: async () => {
+          if (!await weekArchiveCurrent(lastWk)) return;
           resetWeeklyData();
           hideModal();
           sessionStorage.setItem('wb_roll', '1'); // 避免周日弹窗重复出现
@@ -2283,7 +2365,6 @@ function checkNewWeek() {
       {
         label: '稍后再说',
         onClick: () => {
-          store.set('lastWeekKey', cw); // 更新周标记，不再重复弹窗
           hideModal();
         }
       }
