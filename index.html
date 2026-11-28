@@ -1121,22 +1121,23 @@ $('#arcBtn').onclick=()=>{
   saveArchive();refreshArcSel();$('#arcSel').value=k;showPast(k);
 };
 $('#arcSel').onchange=()=>{if($('#arcSel').value){$('#weekArcSel').value='';showPast($('#arcSel').value);}else { $('#past').classList.remove('show'); renderDash(); }};
-function archiveDetails(a) {
+function archiveDetails(a, focus) {
   const list = (title, rows) => rows.length ? '<details><summary>'+title+'（'+rows.length+'）</summary>'+rows.map(row=>'<p>'+row+'</p>').join('')+'</details>' : '';
-  const wishes = (a.wishesSnap || []).map(w => (w.done?'✓ ':'○ ')+esc(w.name)+' · '+Number(w.timed || 0)+' 分钟');
+  const wishes = (a.wishesSnap || []).map(w => esc(w.name)+' · '+(w.done?'已勾选':'未勾选'));
+  const focusRows = focus.entries.map(([name, minutes]) => esc(name)+' · '+minutes+' 分钟');
   const books = (a.bookSnap || []).map(b => {
     const logs = (b.sessions || []).map(s=>esc(new Date(s.ts).toLocaleDateString())+' · '+Number(s.mins)+' 分钟');
     return esc(b.title)+(b.progress?' · '+esc(b.progress):'')+' · 累计 '+Number(b.totalMins || 0)+' 分钟'+(logs.length?'<br>当期阅读：'+logs.join('，'):'')+(b.note?'<br>'+esc(b.note):'');
   });
-  return list('打卡明细', wishes)+list('阅读明细', books);
+  return list('当期专注明细', focusRows)+list('归档时打卡状态', wishes)+list('阅读明细', books);
 }
 function showPast(k){
   $('#weekArcSel').value='';
-  renderDash();
+  const focus = renderDash();
   const a=archive[k];if(!a)return;
   const lines=a.bless.filter(Boolean);
   const pl=(a.photoList||[]);
-  let html=`<b>${k} 的周末</b> · 归档时累计专注 ${a.focus}min · 完成 ${a.done} 件 · 心情 ${esc(a.mood||'–')}<br>`+
+  let html=`<b>${k} 的周末</b> · 当期专注 ${focus.total} 分钟 · 完成 ${a.done} 件 · 心情 ${esc(a.mood||'–')}<br>`+
     (lines.length?lines.map((t,i)=>`${i+1}. ${esc(t)}`).join('<br>'):'（那个月没有记录小确幸）');
   if(pl.length){
     html+='<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">'+
@@ -1146,9 +1147,9 @@ function showPast(k){
   if(bs.length){
     const bm=bs.reduce((x,b)=>x+(b.totalMins||0),0);
     const bd=bs.filter(b=>b.status==='done').length;
-    html+=`<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line);font-size:12px;color:var(--ink-soft)">📖 ${bs.length} 本 · 累计 ${bm}min${bd?' · 读完 '+bd+' 本':''}</div>`;
+    html+=`<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line);font-size:12px;color:var(--ink-soft)">📖 ${bs.length} 本 · 已登记阅读计时 ${bm}min${bd?' · 读完 '+bd+' 本':''}</div>`;
   }
-  $('#past').innerHTML=html+archiveDetails(a)+(a.reflection?'<p>💭 '+esc(a.reflection)+'</p>':'');
+  $('#past').innerHTML=html+archiveDetails(a, focus)+(a.reflection?'<p>💭 '+esc(a.reflection)+'</p>':'');
   if(pl.length){
     const urls=pl.map(p=>p.url);
     const bindPastPhotos=()=>{
@@ -1244,7 +1245,7 @@ function refreshWeekArcSel(){
 
 function showWeekPast(k){
   $('#arcSel').value='';
-  renderDash();
+  const focus = renderDash();
   const weekArc = weekArchive;
   const a = weekArc[k];
   if (!a) return;
@@ -1257,7 +1258,7 @@ function showWeekPast(k){
   }
   const doneCnt = a.wishesSnap ? a.wishesSnap.filter(w => w.count && w.done).length : 0;
   const totalCnt = a.wishesSnap ? a.wishesSnap.filter(w => w.count).length : 0;
-  let html = `<b>${k} 起的一周</b> · 完成 ${doneCnt}/${totalCnt} 件` +
+  let html = `<b>${k} 起的一周</b> · 当期专注 ${focus.total} 分钟 · 完成 ${doneCnt}/${totalCnt} 件` +
     (lines.length ? '<br>' + lines.map((t, i) => `${i + 1}. ${t}`).join('<br>') : '<br>（那周没有记录小确幸）');
   if (a.reflection) {
     html += `<br><span style="color:#6a5aa0">💭 </span>${esc(a.reflection)}`;
@@ -1270,9 +1271,9 @@ function showWeekPast(k){
   if (bs.length) {
     const bm = bs.reduce((x, b) => x + (b.totalMins || 0), 0);
     const bd = bs.filter(b => b.status === 'done').length;
-    html += `<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line);font-size:12px;color:var(--ink-soft)">📖 ${bs.length} 本 · 累计 ${bm}min${bd ? ' · 读完 ' + bd + ' 本' : ''}</div>`;
+    html += `<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line);font-size:12px;color:var(--ink-soft)">📖 ${bs.length} 本 · 已登记阅读计时 ${bm}min${bd ? ' · 读完 ' + bd + ' 本' : ''}</div>`;
   }
-  $('#past').innerHTML = html+archiveDetails(a)+(a.mood?'<p>心情 · '+esc(a.mood)+'</p>':'');
+  $('#past').innerHTML = html+archiveDetails(a, focus)+(a.mood?'<p>心情 · '+esc(a.mood)+'</p>':'');
   if (photoList.length) {
     const urls = photoList.map(p => p.url);
     const bindWeekPhotos = () => {
@@ -2129,9 +2130,15 @@ function renderDash(){
     store.get('sessions',[]).filter(s=>getPeriod(new Date(s.ts))===period && (!snapshot?.at || s.ts<=snapshot.at));
   $('#dashTitle').textContent = (week ? week+' 起的一周' : month || '本月')+'专注看板';
   $('#dashLabel').textContent = '当期专注分钟';
-  const total=ss.reduce((a,s)=>a+s.mins,0);
-  $('#dashTotal').textContent=total;
-  const byName=Object.create(null);ss.forEach(s=>{byName[s.name]=(byName[s.name]||0)+s.mins;});
+  const byName = Object.create(null);
+  for (const session of ss) {
+    const minutes = Number(session.mins);
+    if (!Number.isFinite(minutes) || minutes <= 0) continue;
+    const name = session.name || '自由专注';
+    byName[name] = (byName[name] || 0) + minutes;
+  }
+  const total = Object.values(byName).reduce((sum, minutes) => sum + minutes, 0);
+  $('#dashTotal').textContent = total;
   const entries=Object.entries(byName).sort((a,b)=>b[1]-a[1]);
   const max=entries.length?entries[0][1]:1;
   $('#dashBars').innerHTML = entries.length
@@ -2142,6 +2149,7 @@ function renderDash(){
     $('#dashBars').insertAdjacentHTML('beforeend','<details><summary>逐次专注记录（'+ss.length+'）</summary>'+rows.join('')+'</details>');
   }
   renderReadStats();
+  return {total, entries};
 }
 renderDash();
 
