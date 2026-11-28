@@ -320,14 +320,12 @@
   .m-mini.on{background:linear-gradient(135deg,var(--grad-a),var(--grad-b));color:#fff;border-color:transparent}
 
   /* ---------- 拍照记录 ---------- */
-  .item .photo-ic{flex:0 0 auto;width:24px;height:24px;border-radius:50%;border:1px solid var(--line);
-    background:var(--card);color:var(--ink-soft);cursor:pointer;font-size:13px;display:grid;place-items:center;transition:.2s;opacity:.6}
-  .item .photo-ic:hover{opacity:1;color:#b06a8c}
-  .item .photo-ic.on{color:#b06a8c;border-color:rgba(176,106,140,.4);opacity:1}
-  .item.done .photo-ic:not(.on){animation:nudge 1.8s ease-in-out infinite;color:#b06a8c;border-color:rgba(176,106,140,.45);opacity:1}
-  @keyframes nudge{0%,100%{transform:scale(1)}50%{transform:scale(1.14)}}
-  .item .photo-thumb{width:30px;height:30px;border-radius:8px;object-fit:cover;cursor:pointer;
-    border:1px solid var(--line);flex:0 0 auto}
+  .photo-entry{font:inherit;font-size:12px;display:inline-flex;align-items:center;gap:3px;min-height:34px;background:transparent;border:0;color:inherit;cursor:pointer}
+  .archive-photos{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  .archive-photos img{width:56px;height:56px;border-radius:9px;object-fit:cover;cursor:pointer}
+  #pvWrap .pv-bar{flex-wrap:wrap;justify-content:center}
+  #photoStatus{position:fixed;bottom:85px;left:50%;transform:translateX(-50%);z-index:80;background:#303934;color:white;padding:8px 14px;border-radius:10px}
+  #photoStatus:empty{display:none}
   .pv-wrap{position:fixed;inset:0;background:rgba(40,36,52,.82);display:none;align-items:center;justify-content:center;
     z-index:60;padding:24px;flex-direction:column;gap:12px}
   .pv-wrap.show{display:flex}
@@ -660,6 +658,7 @@
 </div>
 
 <!-- 拍照记录查看 -->
+<output id="photoStatus" aria-live="polite"></output>
 <div class="pv-wrap" id="pvWrap">
   <img id="pvImg" alt="记录" />
   <div class="pv-bar">
@@ -667,6 +666,7 @@
     <span id="pvCount"></span>
     <button id="pvNext">下一张 ›</button>
     <button id="pvDel" class="del">删除</button>
+    <button id="pvAdd">＋ 添加照片</button>
     <button id="pvClose">关闭</button>
   </div>
 </div>
@@ -857,7 +857,6 @@ let weekArchive = {};
 function savePhotos(){_idb.set('photos',photos);}
 function saveCovers(){_idb.set('covers',covers);}
 function saveArchive(){_idb.set('archive',archive);}
-function saveWeekArchive(){_idb.set('weekArchive',weekArchive);}
 function saveWishes(){store.set('wishes',wishes);store.set('done',done);store.set('timed',timed);}
 wishes.forEach(w=>{if(w.count===undefined)w.count=true;});
 if(!store.get('gameMigrated',false)){
@@ -889,7 +888,7 @@ function buildItem(w){
       <span class="name">${w.name}<span class="ph-dot${needPhoto?' show':''}"></span></span>
     </div>
     <div class="iright">
-      ${(photos[w.id]&&photos[w.id][0])?`<img class="photo-thumb" src="${photos[w.id][0]}" title="查看记录">`:''}
+      <button type="button" class="photo-entry" aria-label="${photos[w.id]?.length?'查看照片，共 '+photos[w.id].length+' 张':'添加照片'}">${photos[w.id]?.length?`<img class="photo-thumb" src="${esc(photos[w.id][0])}" alt=""> ${photos[w.id].length}张`:'📷'}</button>
       ${isReadingWish(w)&&readingHint(w.name)?`<span class="book-ic has" title="阅读记录">📖</span>`:''}
       <span class="timer-ic" title="点击直接启动计时器">⏱</span>
       <span class="time">${dispTime}</span>
@@ -905,8 +904,10 @@ function buildItem(w){
   el.querySelector('.timer-ic').addEventListener('click',e=>{
     e.preventDefault();e.stopPropagation();linkTimer(w);
   });
-  const thumb=el.querySelector('.photo-thumb');
-  if(thumb)thumb.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();openGallery(w.id);});
+  el.querySelector('.photo-entry').onclick=e=>{
+    e.stopPropagation();
+    if(photos[w.id]?.length) openGallery(w.id); else pickPhotos(w.id);
+  };
   const bookIc=el.querySelector('.book-ic');
   if(bookIc)bookIc.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();openBookModal(w.bookId,w);});
   el.addEventListener('click',e=>{
@@ -936,7 +937,7 @@ function openItemMore(w){
     <div style="height:1px;background:var(--line);margin:5px 0"></div>
     <button class="more-act" id="moreRep">${w.repeat?'🔁 取消每周重复':'🔁 设为每周重复'}</button>
     ${bookBtn}
-    <button class="more-act" id="morePhoto">📷 拍照记录</button>
+    <button class="more-act" id="morePhoto">📷 添加照片（可多选）</button>
     ${hasPhoto?'<button class="more-act" id="moreView">🖼 查看记录</button>':''}
     <button class="more-act danger" id="moreDel">🗑 删除此事</button>
   </div>`;
@@ -944,7 +945,7 @@ function openItemMore(w){
   $('#moreSave').onclick=()=>{const v=$('#moreName').value.trim();if(v){w.name=v;saveWishes();renderWishes();}hideModal();};
   $('#moreRep').onclick=()=>{w.repeat=!w.repeat;if(w.repeat)w.weekKey=weekKey(new Date());else delete w.weekKey;saveWishes();renderWishes();hideModal();};
   const $mb=$('#moreBook');if($mb)$mb.onclick=()=>{if(isReadingWish(w))openBookModal(w.bookId,w);else openBookPicker(w);};
-  $('#morePhoto').onclick=()=>{photoTarget=w.id;fileInput.click();hideModal();};
+  $('#morePhoto').onclick=()=>{hideModal();pickPhotos(w.id);};
   if(hasPhoto)$('#moreView').onclick=()=>{openGallery(w.id);hideModal();};
   $('#moreDel').onclick=()=>{
     showModal({title:'删除确认',body:`确定删除「${esc(w.name)}」？此操作不可撤销。`,
@@ -1189,10 +1190,7 @@ function showPast(k){
   const pl=(a.photoList||[]);
   let html=`<b>${k} 的周末</b> · 当期专注 ${focus.total} 分钟 · 完成 ${a.done} 件 · 心情 ${esc(a.mood||'–')}<br>`+
     (lines.length?lines.map((t,i)=>`${i+1}. ${esc(t)}`).join('<br>'):'（那个月没有记录小确幸）');
-  if(pl.length){
-    html+='<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">'+
-      pl.map((p,i)=>`<img src="${p.url}" data-i="${i}" style="width:56px;height:56px;object-fit:cover;border-radius:9px;cursor:pointer;border:1px solid var(--line)">`).join('')+'</div>';
-  }
+  html += archiveThumbnails(pl);
   const bs=a.bookSnap||[];
   if(bs.length){
     const bm=bs.reduce((x,b)=>x+(b.totalMins||0),0);
@@ -1204,30 +1202,12 @@ function showPast(k){
   $('#past').querySelectorAll('[data-open-week]').forEach(button=>button.onclick=()=>{
     $('#weekArcSel').value=button.dataset.openWeek;showWeekPast(button.dataset.openWeek);
   });
-  if(pl.length){
-    const urls=pl.map(p=>p.url);
-    const bindPastPhotos=()=>{
-      $('#past').querySelectorAll('img[data-i]').forEach(im=>im.onclick=()=>{
-        viewPhotos(urls,{deletable:true,
-          onDelete:(updatedUrls)=>{
-            const newPl=pl.filter(p=>updatedUrls.includes(p.url));
-            const arc=archive;if(arc[k]){arc[k].photoList=newPl;saveArchive();}
-            a.photoList=newPl;pl.length=0;pl.push(...newPl);
-            urls.length=0;urls.push(...updatedUrls);
-            // 刷新缩略图（保留照片查看器不关闭）
-            const container=$('#past').querySelector('div');
-            if(container&&newPl.length){
-              container.innerHTML=newPl.map((p,i)=>`<img src="${p.url}" data-i="${i}" style="width:56px;height:56px;object-fit:cover;border-radius:9px;cursor:pointer;border:1px solid var(--line)">`).join('');
-              bindPastPhotos();
-            }else if(!newPl.length){
-              showPast(k);
-            }
-          }
-        },+im.dataset.i);
-      });
-    };
-    bindPastPhotos();
-  }
+  bindArchiveGallery(pl, async (index)=>{
+    const next = pl.filter((_,i)=>i!==index);
+    const updated = {...archive,[k]:{...archive[k],photoList:next}};
+    await _idb.writeBackup({wb_archive:JSON.stringify(updated)});
+    archive=updated;showPast(k);
+  });
   $('#past').classList.add('show');
 }
 refreshArcSel();
@@ -1319,12 +1299,8 @@ function showWeekPast(k){
   const a = weekArc[k];
   if (!a) return;
   const lines = (a.bless || []).filter(Boolean);
-  const photoList = [];
-  if (a.photos) {
-    Object.keys(a.photos).forEach(id => {
-      (a.photos[id] || []).forEach(u => photoList.push({ name: '', url: u }));
-    });
-  }
+  const photoList = Object.entries(a.photos || {}).flatMap(([id,urls])=>
+    urls.map((url,position)=>({id,url,position})));
   const doneCnt = a.wishesSnap ? a.wishesSnap.filter(w => w.count && w.done).length : 0;
   const totalCnt = a.wishesSnap ? a.wishesSnap.filter(w => w.count).length : 0;
   let html = `<b>${k} 起的一周</b> · 当期专注 ${focus.total} 分钟 · 完成 ${doneCnt}/${totalCnt} 件` +
@@ -1332,10 +1308,7 @@ function showWeekPast(k){
   if (a.reflection) {
     html += `<br><span style="color:#6a5aa0">💭 </span>${esc(a.reflection)}`;
   }
-  if (photoList.length) {
-    html += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">' +
-      photoList.map((p, i) => `<img src="${p.url}" data-i="${i}" style="width:56px;height:56px;object-fit:cover;border-radius:9px;cursor:pointer;border:1px solid var(--line)">`).join('') + '</div>';
-  }
+  html += archiveThumbnails(photoList);
   const bs = a.bookSnap || [];
   if (bs.length) {
     const bm = bs.reduce((x, b) => x + (b.totalMins || 0), 0);
@@ -1343,28 +1316,13 @@ function showWeekPast(k){
     html += `<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line);font-size:12px;color:var(--ink-soft)">📖 ${bs.length} 本 · 已登记阅读计时 ${bm}min${bd ? ' · 读完 ' + bd + ' 本' : ''}</div>`;
   }
   $('#past').innerHTML = html+archiveDetails(a, focus)+(a.mood?'<p>心情 · '+esc(a.mood)+'</p>':'');
-  if (photoList.length) {
-    const urls = photoList.map(p => p.url);
-    const bindWeekPhotos = () => {
-      $('#past').querySelectorAll('img').forEach(im => im.onclick = () => {
-        viewPhotos(urls, {
-          deletable: true,
-          onDelete: (updatedUrls) => {
-            const wArc = weekArchive;
-            if (wArc[k] && wArc[k].photos) {
-              Object.keys(wArc[k].photos).forEach(id => {
-                wArc[k].photos[id] = (wArc[k].photos[id] || []).filter(u => updatedUrls.includes(u));
-                if (!wArc[k].photos[id].length) delete wArc[k].photos[id];
-              });
-              saveWeekArchive();
-            }
-            showWeekPast(k);
-          }
-        }, +im.dataset.i);
-      });
-    };
-    bindWeekPhotos();
-  }
+  bindArchiveGallery(photoList, async (index)=>{
+    const {id,position} = photoList[index];
+    const updatedPhotos={...a.photos,[id]:a.photos[id].filter((_,i)=>i!==position)};
+    const updated={...weekArchive,[k]:{...a,photos:updatedPhotos}};
+    await _idb.writeBackup({wb_weekArchive:JSON.stringify(updated)});
+    weekArchive=updated;showWeekPast(k);
+  });
   $('#past').classList.add('show');
 }
 
@@ -1901,40 +1859,77 @@ $('#mask').addEventListener('click',e=>{if(e.target===$('#mask'))hideModal();});
 
 /* ---------- 拍照记录 ---------- */
 let photoTarget=null;
-function compressImg(file,maxDim,cb){
-  const r=new FileReader();
-  r.onload=()=>{const img=new Image();img.onload=()=>{
-    let w=img.width,h=img.height;
-    if(Math.max(w,h)>maxDim){const s=maxDim/Math.max(w,h);w=Math.round(w*s);h=Math.round(h*s);}
-    const c=document.createElement('canvas');c.width=w;c.height=h;
-    c.getContext('2d').drawImage(img,0,0,w,h);
-    cb(c.toDataURL('image/jpeg',0.62));
-  };img.src=r.result;};
-  r.readAsDataURL(file);
+let statusTimer;
+function photoStatus(message) {
+  clearTimeout(statusTimer);
+  $('#photoStatus').textContent=message;
+  statusTimer=setTimeout(()=>{$('#photoStatus').textContent='';},5000);
 }
-const fileInput=document.createElement('input');
-fileInput.type='file';fileInput.accept='image/*';
-fileInput.style.display='none';document.body.appendChild(fileInput);
-fileInput.onchange=()=>{
-  const f=fileInput.files&&fileInput.files[0];if(!f||!photoTarget)return;
-  compressImg(f,520,url=>{
-    photos[photoTarget]=photos[photoTarget]||[];
-    if(photos[photoTarget].length<4)photos[photoTarget].push(url);
-    savePhotos();renderWishes();fileInput.value='';
-  });
+async function compressImg(file,maxDim) {
+  const source=URL.createObjectURL(file);
+  try {
+    const img=new Image();
+    img.src=source;
+    await img.decode();
+    const scale=Math.min(1,maxDim/Math.max(img.naturalWidth,img.naturalHeight));
+    const canvas=document.createElement('canvas');
+    canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));
+    canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+    canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
+    const url=canvas.toDataURL('image/jpeg',0.62);
+    if(!url.startsWith('data:image/')) throw Error('图片处理失败');
+    return url;
+  } finally { URL.revokeObjectURL(source); }
+}
+function imageInput(multiple){
+  const input=document.createElement('input');
+  input.type='file';input.accept='image/*';input.multiple=multiple;
+  input.hidden=true;document.body.appendChild(input);
+  return input;
+}
+const fileInput=imageInput(true);
+function pickPhotos(id){
+  if($('#weekArcBtn').disabled){photoStatus('请等待归档数据加载后再添加');return;}
+  photoTarget=id;fileInput.click();
+}
+fileInput.onchange=async()=>{
+  const id=photoTarget, files=Array.from(fileInput.files);
+  fileInput.value='';
+  if(!id || !files.length)return;
+  // 保持本次选择的项目和顺序；写入期间避免再次操作同一批记录。
+  const controls=Array.from(document.body.children).filter(el=>el instanceof HTMLElement && !el.inert && el.id!=='photoStatus');
+  controls.forEach(el=>el.inert=true);
+  const additions=[];
+  try {
+    for (const [i,file] of files.entries()){
+      photoStatus('正在处理照片 '+(i+1)+' / '+files.length);
+      try { additions.push(await compressImg(file,520)); } catch {}
+    }
+    if(!additions.length){alert('照片未能读取，请尝试从相册选择 JPEG 或 PNG 图片。');return;}
+    const updated={...photos,[id]:[...(photos[id]||[]),...additions]};
+    const records={wb_photos:JSON.stringify(updated)};
+    if(localStorage.getItem('wb_wishes')===null){
+      records.wb_wishes=JSON.stringify(wishes);
+      localStorage.setItem('wb_wishes',records.wb_wishes);
+    }
+    await _idb.writeBackup(records);
+    photos=updated;renderWishes();
+    if($('#pvWrap').classList.contains('show'))openGallery(id,updated[id].length-additions.length);
+    const failed=files.length-additions.length;
+    photoStatus('已添加 '+additions.length+' 张，共 '+updated[id].length+' 张'+(failed?'；另有 '+failed+' 张读取失败':''));
+  }catch{alert('照片保存失败，请检查设备可用空间后重试。');}
+  finally{controls.forEach(el=>el.inert=false);}
 };
-
-/* ---------- 书籍封面照（每本书一张封面） ---------- */
 let bookCoverTarget=null;
-const bookCoverInput=document.createElement('input');
-bookCoverInput.type='file';bookCoverInput.accept='image/*';
-bookCoverInput.style.display='none';document.body.appendChild(bookCoverInput);
-bookCoverInput.onchange=()=>{
-  const f=bookCoverInput.files&&bookCoverInput.files[0];if(!f||!bookCoverTarget)return;
-  compressImg(f,520,url=>{
-    if(findBook(bookCoverTarget)){covers[bookCoverTarget]=url;saveCovers();renderReadStats();updateBkCover(bookCoverTarget);}
-    bookCoverInput.value='';bookCoverTarget=null;
-  });
+const bookCoverInput=imageInput(false);
+bookCoverInput.onchange=async()=>{
+  const id=bookCoverTarget,file=bookCoverInput.files[0];
+  bookCoverInput.value='';
+  if(!id||!file)return;
+  try{
+    const url=await compressImg(file,520);
+    if(findBook(id)){covers[id]=url;saveCovers();renderReadStats();updateBkCover(id);}
+  }catch{alert('封面未能读取，请重新选择图片。');}
 };
 function updateBkCover(bookId){
   const cv=covers[bookId];
@@ -1945,23 +1940,42 @@ function updateBkCover(bookId){
   const up=$('#bkCoverUp');if(up)up.textContent='📷 '+(cv?'更换封面':'上传封面');
   const del=$('#bkCoverDel');if(del)del.style.display=cv?'':'none';
 }
-function viewPhotos(arr,opts,startIdx){
-  if(!arr||!arr.length)return;let idx=startIdx||0;opts=opts||{};
-  const show=()=>{$('#pvImg').src=arr[idx];$('#pvCount').textContent=(idx+1)+' / '+arr.length;};
-  $('#pvDel').style.display=opts.deletable?'':'none';
-  $('#pvWrap').classList.add('show');show();
-  $('#pvPrev').onclick=()=>{idx=(idx-1+arr.length)%arr.length;show();};
-  $('#pvNext').onclick=()=>{idx=(idx+1)%arr.length;show();};
-  $('#pvDel').onclick=()=>{if(!opts.deletable)return;arr.splice(idx,1);
-    if(!arr.length){$('#pvWrap').classList.remove('show');}
-    else if(idx>=arr.length)idx=0;
-    // 支持两种模式：心愿照片（通过 opts.id）和归档照片（通过 opts.onDelete 回调）
-    if(opts.id){photos[opts.id]=arr;savePhotos();renderWishes();}
-    if(opts.onDelete)opts.onDelete(arr);
-    show();};
-  $('#pvClose').onclick=()=>$('#pvWrap').classList.remove('show');
+function archiveThumbnails(rows){
+  if(!rows.length)return '';
+  return '<div class="archive-photos">'+rows.map((p,i)=>'<img loading="lazy" src="'+esc(p.url)+'" data-i="'+i+'" alt="归档照片 '+(i+1)+'">').join('')+'</div>';
 }
-function openGallery(id){viewPhotos(photos[id]||[],{deletable:true,id});}
+function bindArchiveGallery(rows,remove){
+  $('#past').querySelectorAll('.archive-photos img').forEach(img=>img.onclick=()=>{
+    viewPhotos(rows.map(p=>p.url),Number(img.dataset.i),remove);
+  });
+}
+function viewPhotos(urls,index,remove,add){
+  if(!urls.length)return;
+  const wrap=$('#pvWrap');
+  const show=()=>{$('#pvImg').src=urls[index];$('#pvCount').textContent=(index+1)+' / '+urls.length;};
+  $('#pvAdd').style.display=add?'':'none';$('#pvAdd').onclick=add||null;
+  wrap.classList.add('show');show();
+  $('#pvPrev').onclick=()=>{index=(index-1+urls.length)%urls.length;show();};
+  $('#pvNext').onclick=()=>{index=(index+1)%urls.length;show();};
+  $('#pvDel').onclick=async()=>{
+    wrap.inert=true;
+    try {
+      await remove(index);
+      wrap.classList.remove('show');
+      photoStatus('已删除所选照片');
+    }catch{alert('删除未保存，请重试。');}
+    finally{wrap.inert=false;}
+  };
+  $('#pvClose').onclick=()=>wrap.classList.remove('show');
+}
+function openGallery(id,index=0){
+  const urls=photos[id]||[];
+  viewPhotos(urls,index,async i=>{
+    const updated={...photos,[id]:urls.filter((_,pos)=>pos!==i)};
+    await _idb.writeBackup({wb_photos:JSON.stringify(updated)});
+    photos=updated;renderWishes();
+  },()=>pickPhotos(id));
+}
 $('#pvWrap').addEventListener('click',e=>{if(e.target===$('#pvWrap'))$('#pvWrap').classList.remove('show');});
 
 /* ---------- 氛围音引擎（Web Audio 实时生成） ---------- */
