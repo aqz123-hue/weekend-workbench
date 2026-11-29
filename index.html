@@ -937,7 +937,7 @@ function buildItem(w){
           ${w.count===false?'<span class="ncmini">不计入</span>':''}
         </div>
       </div>
-      <button type="button" class="photo-entry${photoCount?'':' empty-photo'}" aria-label="${photoCount?'查看本周照片，共 '+photoCount+' 张':'添加照片'}">${previewPictures.length?previewPictures.map((url,i)=>`<img class="photo-thumb" src="${esc(url)}" alt="${esc(w.name)} 照片 ${i+1}">`).join('')+'<span class="photo-count">${photoCount}张</span>':'<span>📷 添加照片</span>'}</button>
+      <button type="button" class="photo-entry${photoCount?'':' empty-photo'}" aria-label="${photoCount?'查看本周照片，共 '+photoCount+' 张':'添加照片'}">${previewPictures.length?previewPictures.map((url,i)=>`<img class="photo-thumb" src="${esc(url)}" alt="${esc(w.name)} 照片 ${i+1}">`).join('')+'<span class="photo-count">'+photoCount+'张</span>':'<span>📷 添加照片</span>'}</button>
     </div>`;
   el.querySelector('.check').addEventListener('click',e=>{
     e.preventDefault();e.stopPropagation();
