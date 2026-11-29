@@ -535,7 +535,7 @@ button:focus-visible,summary:focus-visible{outline:2px solid #8470ae;outline-off
 #reflectionPicker,#historyMonth,#mBody input,#mBody select,#mBody textarea{font-size:calc(16px * var(--text-scale,1));background:var(--bg2);border:1px solid var(--line);border-radius:9px;padding:8px;max-width:100%}
 .journal-date,.roll-choice{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .roll-choice{padding:8px 0}.roll-choice select{min-height:44px}
-#reflectionToday,#beforeRestoreDownload,.activity-row button{font:inherit;font-size:calc(14px * var(--text-scale,1));min-height:44px;padding:6px 10px;background:var(--bg2);border:1px solid var(--line);border-radius:9px}
+#reflectionToday,#beforeRestoreDownload,#legacyReflectionBtn,.activity-row button{font:inherit;font-size:calc(14px * var(--text-scale,1));min-height:44px;padding:6px 10px;background:var(--bg2);border:1px solid var(--line);border-radius:9px}
 .activity-row{padding:12px 0;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .activity-row .weekly-thumb{width:56px;height:56px}
 #dailyReflect{margin-top:8px}
@@ -682,7 +682,7 @@ body.has-tabs{padding-bottom:calc(110px + env(safe-area-inset-bottom,0px))}
         <div class="stat"><div class="n" id="stDone">0</div><div class="l">完成心愿</div></div>
         <div class="stat"><div class="n t" id="stMood">待记录</div><div class="l">今日心情</div></div>
       </div>
-      <details class="optional-section" id="blessDetails"><summary>🌼 本周三件小确幸</summary>
+      <section class="optional-section" id="blessDetails" aria-label="本周三件小确幸">
       <div class="refl-head">
         <div class="refl-title">🌼 本周三件小确幸</div>
         <div class="refl-sub">记三件温暖小事</div>
@@ -690,7 +690,7 @@ body.has-tabs{padding-bottom:calc(110px + env(safe-area-inset-bottom,0px))}
       <div class="bless"><div class="num">1</div><textarea data-b="0" placeholder="完整弹完一首曲子…"></textarea></div>
       <div class="bless"><div class="num">2</div><textarea data-b="1" placeholder="读完一章节书籍…"></textarea></div>
       <div class="bless"><div class="num">3</div><textarea data-b="2" placeholder="慢悠悠散了个步…"></textarea></div>
-      </details>
+      </section>
       <div class="journal-head">
         <div class="refl-title">💭 每日感悟</div>
         <div class="journal-date"><label for="reflectionPicker">日期</label><input type="date" id="reflectionPicker"><button type="button" id="reflectionToday">今天</button></div>
@@ -747,6 +747,7 @@ body.has-tabs{padding-bottom:calc(110px + env(safe-area-inset-bottom,0px))}
         <input type="file" id="rsFile" accept="application/json,.json,text/html,.html,.htm" style="display:none">
       </div>
       <p style="font-size:calc(12px * var(--text-scale,1));color:var(--ink-soft);text-align:center">导出回顾用于浏览；完整备份用于恢复数据。</p><p id="backupStatus" class="backup-status"></p><button type="button" id="beforeRestoreDownload" hidden>下载恢复前的备份</button>
+      <button type="button" id="legacyReflectionBtn" hidden>查看旧感悟</button>
     </section>
   </div>
 
@@ -1285,7 +1286,13 @@ if($dr){
     store.set('legacyReflection',reflection);
   }
   const legacy=store.get('legacyReflection','');
-  if(legacy){$dr.insertAdjacentHTML('beforebegin','<details><summary>此前的感悟（日期未记录）</summary><p id="legacyReflection"></p></details>');$('#legacyReflection').textContent=legacy;}
+  if(legacy){
+    $('#legacyReflectionBtn').hidden=false;
+    $('#legacyReflectionBtn').onclick=()=>{
+      showModal({title:'此前的感悟',body:'<p id="legacyReflection" style="white-space:pre-wrap"></p>',buttons:[{label:'完成',onClick:hideModal}]});
+      $('#legacyReflection').textContent=legacy;
+    };
+  }
   $dr.oninput=()=>{journal[dateKey]=$dr.value;store.set('dailyReflections',journal);};
   $('#reflectionPicker').onchange=()=>{dateKey=$('#reflectionPicker').value||localDateValue();$dr.value=journal[dateKey]||'';};
   let lastSystemDate=localDateValue();
