@@ -492,16 +492,18 @@
 .timer-floating[hidden]{display:none}.timer-floating button{font:inherit;border:1px solid var(--line);background:var(--bg2);color:var(--ink);border-radius:9px;min-height:38px;padding:6px 10px}.timer-floating span{flex:1;min-width:0}
 </style>
 <style>
-.item{display:grid;grid-template-columns:22px minmax(0,1fr) 44px auto;align-items:center;column-gap:8px;row-gap:3px}
-.item .check{grid-column:1;grid-row:1;margin:0}
-.item .ibody{grid-column:2;grid-row:1;min-width:0}
-.item .name{overflow-wrap:anywhere}
-.item .iright{display:contents}
-.item .timer-ic{grid-column:3;grid-row:1}
-.item .time{grid-column:4;grid-row:1;white-space:nowrap}
-.item .photo-entry{grid-column:2 / -1;grid-row:2;justify-self:start;min-height:36px;padding:0}
+/* 清单的照片仅在已有记录时显示：首行是事项、计时与累计，照片紧随在下一行。 */
+.item{display:flex;align-items:flex-start;gap:9px}
+.item .check{margin-top:1px}
+.item .ibody{flex:1;min-width:0;display:flex;flex-direction:column;gap:7px}
+.item .item-head{width:100%;display:flex;align-items:center;gap:8px;min-width:0}
+.item .item-head .name{flex:1;overflow-wrap:anywhere}
+.item .item-actions{display:flex;align-items:center;gap:6px;flex:0 0 auto}
+.item .timer-ic{width:38px;height:38px}
+.item .time{white-space:nowrap}
+.item .photo-entry{align-self:flex-start;min-height:36px;padding:0}
 .item:not(.has-photos) .photo-entry{display:none}
-@media(max-width:560px){.item{display:grid}.item .iright{display:contents}}
+@media(max-width:560px){.item{display:flex;padding:10px 11px;margin-bottom:7px}.item .timer-ic{width:36px;height:36px}}
 </style>
 </head>
 <body>
