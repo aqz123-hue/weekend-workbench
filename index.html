@@ -189,7 +189,6 @@
   .item .timer-ic{flex:0 0 auto;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);
     background:var(--card);color:var(--ink-soft);cursor:pointer;font-size:13px;display:grid;place-items:center;transition:.2s}
   .item .timer-ic:hover{background:linear-gradient(135deg,var(--grad-a),var(--grad-b));color:#fff;border-color:transparent}
-  .record-quick{font:inherit;font-size:12px;color:var(--ink-soft);background:var(--card);border:1px solid var(--line);border-radius:12px;min-height:44px;padding:0 9px}
   @media(max-width:560px){.item{flex-wrap:wrap}.item .iright{flex-basis:100%;justify-content:flex-end;flex-wrap:wrap}}
   .item .time{font-size:11.5px;color:var(--ink-soft);background:var(--card);
     padding:3px 9px;border-radius:var(--r-pill);border:1px solid var(--line);white-space:nowrap}
@@ -458,7 +457,7 @@
 .item{align-items:center}.item .cat,.item .book-ic,.item .ncmini{display:none}
 .item .iright{flex:0 0 auto;align-self:center}.item .time{white-space:normal;text-align:right;border:0;padding:2px 4px}
 .item.done{opacity:1}.item.done .name{color:var(--ink);text-decoration:none}.item.done .time{opacity:1}
-.item .photo-entry{display:inline-flex}.item .record-quick{display:inline-block}
+.item .photo-entry{display:inline-flex}
 @media(max-width:560px){.item{flex-wrap:wrap}.item .iright{flex-basis:100%;flex-wrap:wrap;justify-content:flex-end}}
 .wish-group>summary,.wish-completed>summary{cursor:pointer;padding:8px 2px;color:var(--ink-soft);font-size:13px}
 .wish-group,.wish-completed{margin-top:8px}.wish-completed{border-top:1px solid var(--line);padding-top:7px}
@@ -898,7 +897,7 @@ function buildItem(w){
     </div>
     <div class="iright">
       <button type="button" class="photo-entry" aria-label="${photoCount?'查看本周照片，共 '+photoCount+' 张':'添加照片'}">${previewPictures.length?previewPictures.map(url=>`<img class="photo-thumb" src="${esc(url)}" alt="">`).join('')+' '+photoCount+'张':'📷'}</button>
-      <button type="button" class="record-quick" aria-label="记录一次 ${esc(w.name)}">记一次</button>
+
       ${isReadingWish(w)&&readingHint(w.name)?`<span class="book-ic has" title="阅读记录">📖</span>`:''}
       <span class="timer-ic" title="点击直接启动计时器">⏱</span>
       <span class="time">${dispTime}</span>
@@ -924,11 +923,10 @@ function buildItem(w){
       {label:'取消',onClick:hideModal}
     ]});
   };
-  el.querySelector('.record-quick').onclick=e=>{e.stopPropagation();openActivityRecord(w);};
   const bookIc=el.querySelector('.book-ic');
   if(bookIc)bookIc.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();openBookModal(w.bookId,w);});
   el.addEventListener('click',e=>{
-    if(e.target.closest('.check')||e.target.closest('.timer-ic')||e.target.closest('.photo-entry')||e.target.closest('.record-quick')||e.target.closest('.book-ic'))return;
+    if(e.target.closest('.check')||e.target.closest('.timer-ic')||e.target.closest('.photo-entry')||e.target.closest('.book-ic'))return;
     openItemMore(w);
   });
   el.addEventListener('dragstart',e=>{dragId=w.id;el.classList.add('dragging');e.dataTransfer.effectAllowed='move';});
