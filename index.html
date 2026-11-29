@@ -3,11 +3,11 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-<title>周末工作台 · 留给热爱与松弛的时光</title>
+<title>小美满 · 留给热爱与松弛的时光</title>
 <link rel="manifest" href="./manifest.json" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-<meta name="apple-mobile-web-app-title" content="周末工作台" />
+<meta name="apple-mobile-web-app-title" content="小美满" />
 <meta name="theme-color" content="#F9F6FB" />
 <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect width='192' height='192' rx='36' fill='%23C9D7E8'/><text x='96' y='120' font-size='100' text-anchor='middle'>🌿</text></svg>" />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-screen-webfont/style.css">
@@ -559,7 +559,7 @@ body.has-tabs{padding-bottom:calc(110px + env(safe-area-inset-bottom,0px))}
     <div class="h-left">
       <div class="brand">
         <div class="logo">🌿</div>
-        <h1>周末工作台</h1>
+        <h1>小美满</h1>
       </div>
       <div class="slogan" id="slogan">不赶进度，只取悦自己</div>
     </div>
@@ -747,7 +747,7 @@ body.has-tabs{padding-bottom:calc(110px + env(safe-area-inset-bottom,0px))}
   </nav>
   <div id="timerFloating" class="timer-floating" hidden><span id="timerFloatingLabel"></span><button type="button" id="timerFloatingToggle">暂停</button><button type="button" id="timerFloatingOpen">查看</button></div>
 
-  <div class="foot">周末工作台 · v2.11.0 · 所有数据保存在本机，私密安全</div>
+  <div class="foot">小美满 · v2.11.0 · 所有数据保存在本机，私密安全</div>
 </div>
 
 <!-- 柔和弹窗 -->
@@ -1590,16 +1590,16 @@ async function backupData(){
   return data;
 }
 async function preserveBeforeRestore(){
-  const snapshot={app:'周末工作台',version:2,exportedAt:new Date().toISOString(),data:await backupData()};
+  const snapshot={app:'小美满',version:2,exportedAt:new Date().toISOString(),data:await backupData()};
   await _idb.writeBackup({wb_beforeRestore:JSON.stringify(snapshot)});
-  $('#beforeRestoreDownload').hidden=false;$('#beforeRestoreDownload').onclick=()=>downloadFile(new Blob([JSON.stringify(snapshot,null,2)],{type:'application/json'}),'周末工作台_恢复前备份.json');
+  $('#beforeRestoreDownload').hidden=false;$('#beforeRestoreDownload').onclick=()=>downloadFile(new Blob([JSON.stringify(snapshot,null,2)],{type:'application/json'}),'小美满_恢复前备份.json');
 }
 async function jsonBackup(){
   $('#bkBtn').disabled=true;
   try{
     const data=await backupData(),stamp=new Date().toISOString();
-    const payload={app:'周末工作台',version:2,exportedAt:stamp,data};
-    downloadFile(new Blob([JSON.stringify(payload,null,2)],{type:'application/json;charset=utf-8'}),'周末工作台_完整备份_'+stamp.replace(/[:.]/g,'-')+'.json');
+    const payload={app:'小美满',version:2,exportedAt:stamp,data};
+    downloadFile(new Blob([JSON.stringify(payload,null,2)],{type:'application/json;charset=utf-8'}),'小美满_完整备份_'+stamp.replace(/[:.]/g,'-')+'.json');
     localStorage.setItem('wb_lastBackup',String(Date.now()));localStorage.setItem('wb_backupVerified','true');
     const count=(JSON.parse(data.wb_sessions||'[]')).length;
     const countPhotos=o=>Object.values(o||{}).reduce((n,a)=>n+(Array.isArray(a)?a.length:0),0);
@@ -1627,7 +1627,7 @@ function jsonRestoreFromFile(file){
 }
 function restoreFromJsonObj(p){
   const entries = Object.entries(p.data || {});
-  if (p.app !== '周末工作台' || ![1,2].includes(p.version) || !entries.length ||
+  if (!['周末工作台','小美满'].includes(p.app) || ![1,2].includes(p.version) || !entries.length ||
       entries.some(([key, raw]) => !key.startsWith('wb_') || typeof raw !== 'string')) {
     throw Error('无法识别工作台备份');
   }
@@ -1799,7 +1799,7 @@ function exportData(scope,mk){
 }
 function genExport(scope,mk){
   const data=exportData(scope,mk),html=buildExportHTML(data);
-  downloadFile(new Blob([html],{type:'text/html;charset=utf-8'}),'周末工作台_'+data.key+'_复盘存档.html');
+  downloadFile(new Blob([html],{type:'text/html;charset=utf-8'}),'小美满_'+data.key+'_复盘存档.html');
 }
 function downloadFile(blob,name){
   const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download=name;
@@ -1834,7 +1834,7 @@ function buildExportHTML(d){
         d.bookSnap.map(b=>`<tr><td>${esc(b.title)}${b.author?'<br><span style="font-size:calc(11px * var(--text-scale,1));color:var(--soft)">'+esc(b.author)+'</span>':''}</td><td>${b.status==='done'?'✅ 读完':b.status==='paused'?'⏸ 暂停':'📖 在读'}</td><td>${esc(b.progress||'-')}</td><td>当期 ${b.periodMins||0} min<br>累计 ${b.totalMins||0} min</td><td>${esc(b.note||'-')}</td></tr>`).join('')
       }</tbody></table>`
     : '<div class="muted">本期无阅读记录</div>';
-  return `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-screen-webfont/style.css"><title>周末工作台 · 复盘存档</title><style>
+  return `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-screen-webfont/style.css"><title>小美满 · 复盘存档</title><style>
     :root{--bg:#F9F6FB;--card:#fff;--ink:#3A3646;--soft:#888299;--line:rgba(136,130,153,.18);--font-base:"LXGW WenKai Screen","PingFang SC","Source Han Sans SC","Noto Sans SC",system-ui,sans-serif}
     *{box-sizing:border-box;margin:0;padding:0}
     body{font-family:var(--font-base);color:var(--ink);background:linear-gradient(180deg,var(--bg),#f2eef7);padding:28px 16px;line-height:1.85}
@@ -1858,7 +1858,7 @@ function buildExportHTML(d){
     .foot{text-align:center;color:var(--soft);font-size:calc(12px * var(--text-scale,1));padding:18px 0}
     @media print{body{background:#fff;padding:0}.card{box-shadow:none;break-inside:avoid}.hd{padding-top:0}}
   </style></head><body><div class="wrap">
-    <div class="hd"><h1>🌿 周末工作台 · 复盘存档</h1><div class="sub">${esc(d.label)} · 生成于 ${fmtDate(Date.now())}</div></div>
+    <div class="hd"><h1>🌿 小美满 · 复盘存档</h1><div class="sub">${esc(d.label)} · 生成于 ${fmtDate(Date.now())}</div></div>
     <div class="card"><h2>📊 周期汇总概览</h2><div class="row"><span>总专注时长</span><b>${d.focusTotal} min</b></div>${catRows}</div>
     <div class="card"><h2>📌 心愿清单记录</h2>${wishRows}</div>
     <div class="card"><h2>⏱ 专注明细记录</h2>${sessRows}</div>
@@ -1866,7 +1866,7 @@ function buildExportHTML(d){
     <div class="card"><h2>✨ 每周三件小确幸</h2>${blessRows}${photoHtml}</div>
     <div class="card"><h2>💭 每日感悟</h2>${Object.entries(d.journal||{}).sort(([a],[b])=>a.localeCompare(b)).filter(([,v])=>v).map(([date,value])=>'<p><b>'+esc(date)+'</b><br>'+esc(value).replace(/\\n/g,'<br>')+'</p>').join('')||'<p>本期暂无感悟</p>'}</div>
     <div class="card"><h2>📖 阅读记录</h2>${bookHtml}</div>
-    <div class="foot">由周末工作台本地导出 · 所有素材轻量化存档 · 离线可完整浏览</div>
+    <div class="foot">由小美满本地导出 · 所有素材轻量化存档 · 离线可完整浏览</div>
   </div></body></html>`;
 }
 
@@ -2752,7 +2752,7 @@ function organizeWeek(previousWeek){
   if (daysSince > 7) {
     const foot = document.querySelector('.foot');
     if (foot) {
-      foot.innerHTML = `周末工作台 · 所有数据保存在本机，私密安全<br>
+      foot.innerHTML = `小美满 · 所有数据保存在本机，私密安全<br>
         <span style="color:#b06a8c;font-size:calc(12px * var(--text-scale,1));cursor:pointer;text-decoration:underline" id="backupNudge">
           ⚠️ 已 ${Math.floor(daysSince)} 天未备份，点击这里保存数据到文件
         </span>`;
@@ -2799,7 +2799,7 @@ await restoreTimer();
 refreshArcSel();refreshWeekArcSel();renderWishes();renderDash();
 $('#arcBtn').disabled=$('#weekArcBtn').disabled=false;
 const beforeRestore=await _idb.get('beforeRestore',true);
-if(beforeRestore){$('#beforeRestoreDownload').hidden=false;$('#beforeRestoreDownload').onclick=()=>downloadFile(new Blob([JSON.stringify(beforeRestore,null,2)],{type:'application/json'}),'周末工作台_恢复前备份.json');}
+if(beforeRestore){$('#beforeRestoreDownload').hidden=false;$('#beforeRestoreDownload').onclick=()=>downloadFile(new Blob([JSON.stringify(beforeRestore,null,2)],{type:'application/json'}),'小美满_恢复前备份.json');}
 if(!$('#mask').classList.contains('show'))await checkNewWeek();
 document.body.inert=false;
 })().catch(error=>{
