@@ -186,9 +186,11 @@
   .item .ph-dot.show{background:rgba(176,106,140,.5);animation:phhint 2.6s ease-in-out infinite}
   @keyframes phhint{0%,100%{box-shadow:0 0 0 0 rgba(176,106,140,.3)}50%{box-shadow:0 0 0 5px rgba(176,106,140,0)}}
   .iright{flex:0 0 auto;display:flex;align-items:center;gap:6px;align-self:flex-end;margin-left:auto}
-  .item .timer-ic{flex:0 0 auto;width:26px;height:26px;border-radius:50%;border:1px solid var(--line);
+  .item .timer-ic{flex:0 0 auto;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);
     background:var(--card);color:var(--ink-soft);cursor:pointer;font-size:13px;display:grid;place-items:center;transition:.2s}
   .item .timer-ic:hover{background:linear-gradient(135deg,var(--grad-a),var(--grad-b));color:#fff;border-color:transparent}
+  .record-quick{font:inherit;font-size:12px;color:var(--ink-soft);background:var(--card);border:1px solid var(--line);border-radius:12px;min-height:44px;padding:0 9px}
+  @media(max-width:560px){.item{flex-wrap:wrap}.item .iright{flex-basis:100%;justify-content:flex-end;flex-wrap:wrap}}
   .item .time{font-size:11.5px;color:var(--ink-soft);background:var(--card);
     padding:3px 9px;border-radius:var(--r-pill);border:1px solid var(--line);white-space:nowrap}
   .item .ncmini{font-size:10px;color:var(--ink-soft);white-space:nowrap}
@@ -598,6 +600,7 @@
         <button id="rsBtn">♻️ 恢复</button>
         <input type="file" id="rsFile" accept="application/json,.json,text/html,.html,.htm" style="display:none">
       </div>
+      <p style="font-size:12px;color:var(--ink-soft);text-align:center">导出回顾用于浏览；完整备份用于恢复数据。</p>
     </section>
   </div>
 </div><!-- end page-checkin -->
@@ -903,6 +906,7 @@ function buildItem(w){
     </div>
     <div class="iright">
       <button type="button" class="photo-entry" aria-label="${photos[w.id]?.length?'查看照片，共 '+photos[w.id].length+' 张':'添加照片'}">${photos[w.id]?.length?`<img class="photo-thumb" src="${esc(photos[w.id][0])}" alt=""> ${photos[w.id].length}张`:'📷'}</button>
+      <button type="button" class="record-quick" aria-label="记录一次 ${esc(w.name)}">记一次</button>
       ${isReadingWish(w)&&readingHint(w.name)?`<span class="book-ic has" title="阅读记录">📖</span>`:''}
       <span class="timer-ic" title="点击直接启动计时器">⏱</span>
       <span class="time">${dispTime}</span>
@@ -920,12 +924,19 @@ function buildItem(w){
   });
   el.querySelector('.photo-entry').onclick=e=>{
     e.stopPropagation();
-    if(photos[w.id]?.length) openGallery(w.id); else pickPhotos(w.id);
+    const count=(photos[w.id]||[]).length;
+    showModal({title:'照片与活动记录',body:'本周项目相册 '+count+' 张。每次活动的照片可以在「按次记录」里查看。',buttons:[
+      {label:'添加照片',onClick:()=>{hideModal();pickPhotos(w.id);}},
+      ...(count?[{label:'查看项目相册',onClick:()=>{hideModal();openGallery(w.id);}}]:[]),
+      {label:'按次记录',onClick:()=>showActivityHistory(w)},
+      {label:'取消',onClick:hideModal}
+    ]});
   };
+  el.querySelector('.record-quick').onclick=e=>{e.stopPropagation();openActivityRecord(w);};
   const bookIc=el.querySelector('.book-ic');
   if(bookIc)bookIc.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();openBookModal(w.bookId,w);});
   el.addEventListener('click',e=>{
-    if(e.target.closest('.check')||e.target.closest('.timer-ic')||e.target.closest('.photo-thumb')||e.target.closest('.book-ic'))return;
+    if(e.target.closest('.check')||e.target.closest('.timer-ic')||e.target.closest('.photo-entry')||e.target.closest('.record-quick')||e.target.closest('.book-ic'))return;
     openItemMore(w);
   });
   el.addEventListener('dragstart',e=>{dragId=w.id;el.classList.add('dragging');e.dataTransfer.effectAllowed='move';});
@@ -1255,7 +1266,7 @@ function showPast(k){
   const a=archive[k];if(!a)return;
   const lines=a.bless.filter(Boolean);
   const pl=(a.photoList||[]);
-  let html=`<b>${k} 的周末</b> · 当期专注 ${focus.total} 分钟 · 完成 ${a.done} 件 · 心情 ${esc(a.mood||'–')}<br>`+
+  let html=`<b>${k} 的周末</b> · 当期专注 ${focus.total} 分钟 · 完成 ${a.done} 件 · 心情 ${esc(a.mood||'–')}<br><small>打卡、心情、照片和阅读是保存时的归档快照；看板包含后来补记。</small><br>`+
     (lines.length?lines.map((t,i)=>`${i+1}. ${esc(t)}`).join('<br>'):'（那个月没有记录小确幸）');
   html += archiveThumbnails(pl);
   const bs=a.bookSnap||[];
@@ -1378,7 +1389,7 @@ function showWeekPast(k){
     urls.map((url,position)=>({id,url,position})));
   const doneCnt = a.wishesSnap ? a.wishesSnap.filter(w => w.count && w.done).length : 0;
   const totalCnt = a.wishesSnap ? a.wishesSnap.filter(w => w.count).length : 0;
-  let html = `<b>${k} 起的一周</b> · 当期专注 ${focus.total} 分钟 · 完成 ${doneCnt}/${totalCnt} 件` +
+  let html = `<b>${k} 起的一周</b> · 当期专注 ${focus.total} 分钟 · 完成 ${doneCnt}/${totalCnt} 件<br><small>打卡、心情、照片和阅读是保存时的归档快照；看板包含后来补记。</small>` +
     (lines.length ? '<br>' + lines.map((t, i) => `${i + 1}. ${t}`).join('<br>') : '<br>（那周没有记录小确幸）');
   if (a.reflection) {
     html += `<br><span style="color:#6a5aa0">💭 </span>${esc(a.reflection)}`;
@@ -2037,6 +2048,7 @@ function viewPhotos(urls,index,remove,add){
   $('#pvPrev').onclick=()=>{index=(index-1+urls.length)%urls.length;show();};
   $('#pvNext').onclick=()=>{index=(index+1)%urls.length;show();};
   $('#pvDel').onclick=async()=>{
+    if(!confirm('确定删除这张照片吗？'))return;
     wrap.inert=true;
     try {
       if(await remove(index)===false)return;
@@ -2073,9 +2085,22 @@ function openActivityRecord(w){
         try{await _idb.writeBackup({wb_sessions:raw,wb_activityPhotos:JSON.stringify(nextPhotos)});}
         catch(err){if(previous===null)localStorage.removeItem('wb_sessions');else localStorage.setItem('wb_sessions',previous);throw err;}
         activityPhotos=nextPhotos;
-        $('#stFocus').textContent=weekFocusMin();renderWishes();renderDash();hideModal();photoStatus('已保存这次记录，可在归档看板查看');
+        $('#stFocus').textContent=weekFocusMin();renderWishes();renderDash();
+        showModal({title:'已保存这次记录',body:esc(w.name)+' · '+esc(date)+' · '+mins+' 分钟 · '+images.length+' 张照片',buttons:[
+          {label:'完成',onClick:hideModal},{label:'查看本次',kind:'main',onClick:()=>showActivityDetail(id)}
+        ]});
       }catch(err){alert('保存失败，请检查照片格式或可用空间后重试。');btn.disabled=false;}
     }}]});
+}
+function showActivityDetail(id){
+  const item=store.get('sessions',[]).find(s=>s.id===id);
+  if(!item){alert('没有找到这条记录。');return;}
+  const urls=item.photos||activityPhotos[id]||[];
+  const thumbs=urls.map((url,i)=>'<img class="weekly-thumb" data-detail-index="'+i+'" src="'+esc(url)+'" alt="活动照片 '+(i+1)+'">').join('');
+  showModal({title:'本次活动',body:'<p>'+esc(item.name)+' · '+esc(localDateValue(new Date(item.ts)))+' · '+Number(item.mins)+' 分钟</p>'+thumbs,buttons:[
+    {label:'完成',onClick:hideModal},{label:'修改记录',kind:'main',onClick:()=>editActivity(id)}
+  ]});
+  $('#mBody').querySelectorAll('[data-detail-index]').forEach(img=>img.onclick=()=>openActivityPhotos(item,Number(img.dataset.detailIndex)));
 }
 function showActivityHistory(w){
   const records=store.get('sessions',[]).filter(s=>s.name===w.name).slice().reverse();
@@ -2093,8 +2118,13 @@ function showActivityHistory(w){
 function openActivityPhotos(session,index){
   const urls=session.photos||activityPhotos[session.id]||[];
   viewPhotos(urls,index,async i=>{
-    if(!confirm('确定删除这张活动照片吗？'))return false;
-    if(session.photos){alert('旧版活动照片暂不支持删除，请保留原备份。');return false;}
+    if(session.photos){
+      const existing=store.get('sessions',[]).find(s=>s.id===session.id);
+      if(!existing){alert('这张照片只保存在旧归档中，暂不能删除。');return false;}
+      const success=await saveActivityChange(session.id,{...existing,photos:urls.filter((_,pos)=>pos!==i),edited:true});
+      if(!success)return false;
+      return;
+    }
     const next={...activityPhotos,[session.id]:urls.filter((_,pos)=>pos!==i)};
     await _idb.writeBackup({wb_activityPhotos:JSON.stringify(next)});
     activityPhotos=next;renderDash();
@@ -2130,8 +2160,8 @@ async function saveActivityChange(id,replacement){
         localStorage.setItem('wb_sessions',raw);
         try{await _idb.writeBackup({wb_sessions:raw,wb_archive:JSON.stringify(nextArchive),wb_weekArchive:JSON.stringify(nextWeeks),wb_activityPhotos:JSON.stringify(nextPhotos)});}
         catch(e){if(old===null)localStorage.removeItem('wb_sessions');else localStorage.setItem('wb_sessions',old);throw e;}
-        activityPhotos=nextPhotos;archive=nextArchive;weekArchive=nextWeeks;hideModal();renderWishes();renderDash();$('#stFocus').textContent=weekFocusMin();
-      }catch(e){alert('保存失败，请重试。');}
+        activityPhotos=nextPhotos;archive=nextArchive;weekArchive=nextWeeks;hideModal();renderWishes();renderDash();$('#stFocus').textContent=weekFocusMin();return true;
+      }catch(e){alert('保存失败，请重试。');return false;}
 }
 function openGallery(id,index=0){
   const urls=photos[id]||[];
@@ -2402,7 +2432,7 @@ function renderDash(){
     allSessions.filter(s=>getPeriod(new Date(s.ts))===period && (!snapshot?.at || s.ts<=snapshot.at));
   const archived=archivedRaw.filter(s=>getPeriod(new Date(s.ts))===period);
   const existing=new Set(archived.map(s=>s.id).filter(Boolean));
-  const later=snapshot ? allSessions.filter(s=>s.id && !existing.has(s.id) && (s.edited||Array.isArray(s.photos)||s.photoCount!==undefined) && getPeriod(new Date(s.ts))===period) : [];
+  const later=snapshot ? allSessions.filter(s=>s.id && !existing.has(s.id) && getPeriod(new Date(s.ts))===period) : [];
   const ss=archived.concat(later);
   $('#dashTitle').textContent = (week ? week+' 起的一周' : month || '本月')+'专注看板';
   $('#dashLabel').textContent = '当期专注分钟';
@@ -2420,13 +2450,26 @@ function renderDash(){
   $('#dashBars').innerHTML = entries.length
     ? entries.map(([name,minutes])=>{
         const logs=ss.filter(s=>(s.name||'自由专注')===name);
-        const rows=logs.map(s=>'<p>'+esc(new Date(s.ts).toLocaleString())+' · '+Number(s.mins)+' 分钟'+(s.id?' <button type="button" data-edit-session="'+esc(s.id)+'">编辑</button>':'')+'</p>'+(s.photos||activityPhotos[s.id]||[]).map((u,i)=>'<img class="weekly-thumb activity-photo" data-session="'+esc(s.id||'')+'" data-index="'+i+'" src="'+esc(u)+'" alt="活动照片">').join('')).join('');
+        const rows=logs.map(s=>'<p>'+esc(new Date(s.ts).toLocaleString())+' · '+Number(s.mins)+' 分钟'+(later.includes(s)?' · 后来补记':'')+(s.id?' <button type="button" data-edit-session="'+esc(s.id)+'">编辑</button>':'')+'</p>'+(s.photos||activityPhotos[s.id]||[]).map((u,i)=>'<img class="weekly-thumb activity-photo" data-session="'+esc(s.id||'')+'" data-index="'+i+'" src="'+esc(u)+'" alt="活动照片">').join('')).join('');
         return '<details><summary class="dbar"><span class="dn">'+esc(name)+'</span><span class="dtrack"><i style="width:'+Math.round(minutes/max*100)+'%"></i></span><span class="dv">'+minutes+'min ›</span></summary>'+rows+'<p>小计 '+minutes+' 分钟</p></details>';
       }).join('')
     : '<div class="empty" style="padding:8px">这段时间没有可显示的专注记录</div>';
   if (ss.length && (week || month)) {
     const rows = ss.map(s=>'<p>'+esc(new Date(s.ts).toLocaleString())+' · '+esc(s.name)+' · '+Number(s.mins)+' 分钟</p>');
     $('#dashBars').insertAdjacentHTML('beforeend','<details><summary>逐次专注记录（'+ss.length+'）</summary>'+rows.join('')+'</details>');
+  }
+  if(snapshot && later.length){
+    $('#dashBars').insertAdjacentHTML('beforeend','<button type="button" id="syncArchiveSessions">更新归档的专注记录</button>');
+    $('#syncArchiveSessions').onclick=async()=>{
+      if(!confirm('将后来补记的专注记录加入这期归档，打卡、心情和照片快照保持原样。确定更新吗？'))return;
+      const source=week?weekArchive:archive,key=week?'wb_weekArchive':'wb_archive';
+      const updated={...source,[period]:{...snapshot,sessions:ss}};
+      try{
+        await _idb.writeBackup({[key]:JSON.stringify(updated)});
+        if(week)weekArchive=updated;else archive=updated;
+        renderDash();photoStatus('已更新归档的专注记录');
+      }catch(e){alert('更新失败，原归档仍保留。');}
+    };
   }
   $('#dashBars').querySelectorAll('.activity-photo').forEach(img=>img.onclick=()=>{
     const session=ss.find(s=>s.id===img.dataset.session);
