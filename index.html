@@ -954,7 +954,6 @@ function buildItem(w){
   return el;
 }
 function openItemMore(w){
-  const hasPhoto=photos[w.id]&&photos[w.id].length;
   const bookBtn = readingHint(w.name)
     ? `<button class="more-act" id="moreBook">${isReadingWish(w)?'📖 阅读记录':'📖 关联书籍'}</button>`
     : '';
@@ -966,9 +965,8 @@ function openItemMore(w){
     <button class="more-act" id="moreRep">${w.repeat?'🔁 取消每周重复':'🔁 设为每周重复'}</button>
     ${bookBtn}
     <button class="more-act" id="recordOnce">✍️ 记一次</button>
-    <button class="more-act" id="recordHistory">📅 查看活动记录</button>
+    <button class="more-act" id="recordHistory">📅 查看记录</button>
     <button class="more-act" id="morePhoto">📷 添加照片（可多选）</button>
-    ${hasPhoto?'<button class="more-act" id="moreView">🖼 查看记录</button>':''}
     <button class="more-act danger" id="moreDel">🗑 删除此事</button>
   </div>`;
   showModal({title:'更多操作 · '+w.name,body,buttons:[{label:'完成',onClick:hideModal}]});
@@ -978,7 +976,6 @@ function openItemMore(w){
   $('#recordOnce').onclick=()=>openActivityRecord(w);
   $('#recordHistory').onclick=()=>showActivityHistory(w);
   $('#morePhoto').onclick=()=>{hideModal();pickPhotos(w.id);};
-  if(hasPhoto)$('#moreView').onclick=()=>{openGallery(w.id);hideModal();};
   $('#moreDel').onclick=()=>{
     showModal({title:'删除确认',body:`确定删除「${esc(w.name)}」？此操作不可撤销。`,
       buttons:[{label:'取消',onClick:hideModal},
@@ -2147,14 +2144,28 @@ function showActivityHistory(w){
     esc(new Date(s.ts).toLocaleDateString())+' · '+Number(s.mins)+' 分钟'+
     (s.id?' <button type="button" data-history-id="'+esc(s.id)+'">编辑</button>':'')+
     (s.photos||activityPhotos[s.id]||[]).map((url,i)=>'<img class="weekly-thumb history-photo" data-history-photo="'+esc(s.id||'')+'" data-index="'+i+'" src="'+esc(url)+'" alt="活动照片">').join('')+'</div>').join('');
-  showModal({title:w.name+' · 活动记录',body:rows||'还没有活动记录',buttons:[{label:'完成',onClick:hideModal}]});
+  const projectPhotos=photos[w.id]||[];
+  const previews=projectPhotos.map((url,i)=>'<img class="weekly-thumb" data-project-photo="'+i+'" src="'+esc(url)+'" alt="本周照片 '+(i+1)+'">').join('');
+  const body='<h3>本周照片（'+projectPhotos.length+'）</h3>'+
+    (previews||'<p>还没有本周照片</p>')+
+    '<p><button type="button" id="historyAddPhoto">＋ 添加照片</button></p>'+
+    '<h3>活动记录（'+records.length+'）</h3>'+(rows||'<p>还没有活动记录</p>');
+  showModal({title:w.name+' · 查看记录',body,buttons:[{label:'完成',onClick:hideModal}]});
+  $('#historyAddPhoto').onclick=()=>{hideModal();pickPhotos(w.id);};
+  $('#mBody').querySelectorAll('[data-project-photo]').forEach(img=>img.onclick=()=>{
+    viewPhotos(projectPhotos,Number(img.dataset.projectPhoto),async i=>{
+      const updated={...photos,[w.id]:projectPhotos.filter((_,pos)=>pos!==i)};
+      await _idb.writeBackup({wb_photos:JSON.stringify(updated)});
+      photos=updated;renderWishes();showActivityHistory(w);
+    },()=>{hideModal();pickPhotos(w.id);});
+  });
   $('#mBody').querySelectorAll('[data-history-id]').forEach(btn=>btn.onclick=()=>editActivity(btn.dataset.historyId));
   $('#mBody').querySelectorAll('.history-photo').forEach(img=>img.onclick=()=>{
     const s=records.find(x=>x.id===img.dataset.historyPhoto);
-    if(s)openActivityPhotos(s,Number(img.dataset.index));
+    if(s)openActivityPhotos(s,Number(img.dataset.index),()=>showActivityHistory(w));
   });
 }
-function openActivityPhotos(session,index){
+function openActivityPhotos(session,index,afterDelete){
   const urls=session.photos||activityPhotos[session.id]||[];
   viewPhotos(urls,index,async i=>{
     if(session.photos){
@@ -2162,11 +2173,13 @@ function openActivityPhotos(session,index){
       if(!existing){alert('这张照片只保存在旧归档中，暂不能删除。');return false;}
       const success=await saveActivityChange(session.id,{...existing,photos:urls.filter((_,pos)=>pos!==i),edited:true});
       if(!success)return false;
+      if(afterDelete)afterDelete();
       return;
     }
     const next={...activityPhotos,[session.id]:urls.filter((_,pos)=>pos!==i)};
     await _idb.writeBackup({wb_activityPhotos:JSON.stringify(next)});
     activityPhotos=next;renderWishes();renderDash();
+    if(afterDelete)afterDelete();
   });
 }
 function editActivity(id){
