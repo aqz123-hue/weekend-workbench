@@ -769,7 +769,7 @@ body.has-tabs{padding-bottom:calc(110px + env(safe-area-inset-bottom,0px))}
   </nav>
   <div id="timerFloating" class="timer-floating" hidden><span id="timerFloatingLabel"></span><button type="button" id="timerFloatingToggle">暂停</button><button type="button" id="timerFloatingOpen">查看</button></div>
 
-  <div class="foot">小美满 · v2.11.0 · 所有数据保存在本机，私密安全</div>
+  <div class="foot">小美满 · v2.12.0 · 所有数据保存在本机，私密安全</div>
 </div>
 
 <!-- 柔和弹窗 -->
@@ -806,20 +806,65 @@ document.body.inert=true;
    每次写入 localStorage 时，异步镜像一份到 IndexedDB。
    启动时如果发现 localStorage 丢失但 IndexedDB 有数据，自动恢复。
    ═══════════════════════════════════════════════════════════════ */
+// One editable page per origin. A blocked/retired page cannot save, including background timers.
+const editorId=crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random();
+let editorAllowed=false,editorRetired=false,releaseEditor=null,pauseRetiredTimer=()=>{};
+const activeWrites=new Set();
+function editorOwns(){return editorAllowed&&!editorRetired&&localStorage.getItem('wb_editorOwner')===editorId;}
+function showReadOnly(message){
+  editorRetired=true;pauseRetiredTimer();
+  activeWrites.forEach(tx=>{try{tx.abort();}catch{}});
+  document.querySelectorAll('body > *').forEach(el=>{if(el instanceof HTMLElement)el.inert=true;});
+  let notice=document.getElementById('otherTabNotice');
+  if(!notice){
+    notice=document.createElement('div');notice.id='otherTabNotice';
+    notice.style.cssText='position:fixed;inset:0;z-index:9999;background:var(--card,#fff);color:var(--ink,#333);padding:32px;font:16px/1.8 sans-serif';
+    const text=document.createElement('p');text.textContent=message;
+    const reload=document.createElement('button');reload.type='button';reload.textContent='重新打开此页';reload.style.cssText='margin-top:20px;padding:12px 18px;font:inherit;border:1px solid #ccc;border-radius:12px';reload.onclick=()=>location.reload();
+    notice.append(text,reload);document.body.appendChild(notice);
+  }
+  notice.inert=false;document.body.inert=false;
+}
+function assertEditor(){
+  if(editorOwns())return;
+  showReadOnly('此页已停止保存。请关闭其他工作台页面，再重新打开此页。');
+  const error=Error('页面已停止保存');error.code='READ_ONLY_PAGE';throw error;
+}
+async function acquireEditor(){
+  if(navigator.locks?.request){
+    return new Promise((resolve,reject)=>{
+      navigator.locks.request('xiaomeiman-editor',{ifAvailable:true},async lock=>{
+        if(!lock){resolve(false);return;}
+        localStorage.setItem('wb_editorOwner',editorId);editorAllowed=true;
+        const held=new Promise(release=>{releaseEditor=release;});resolve(true);await held;
+      }).catch(reject);
+    });
+  }
+  const lease=JSON.parse(localStorage.getItem('wb_editorLease')||'null');
+  if(lease&&Number(lease.until)>Date.now())return false;
+  localStorage.setItem('wb_editorLease',JSON.stringify({id:editorId,until:Date.now()+20000}));
+  localStorage.setItem('wb_editorOwner',editorId);editorAllowed=true;
+  setInterval(()=>{if(editorOwns())localStorage.setItem('wb_editorLease',JSON.stringify({id:editorId,until:Date.now()+20000}));},5000);
+  return true;
+}
+if(!await acquireEditor()){
+  showReadOnly('小美满已在另一个页面打开。请先关闭那个页面，再重新打开此页继续记录。');return;
+}
 const _idb = (() => {
   const DB = 'WWB', ST = 'kv';
   let p = null;
   let pending=Promise.resolve();
   function enqueue(data){
     const operation=pending.then(async()=>{
-      const db=await open();
+      assertEditor();const db=await open();assertEditor();
       return new Promise((resolve,reject)=>{
-        const tx=db.transaction(ST,'readwrite');
+        const tx=db.transaction(ST,'readwrite');activeWrites.add(tx);
         tx.oncomplete=()=>{
+          activeWrites.delete(tx);
           try{localStorage.setItem('wb_changeNotice',JSON.stringify(Date.now()+'-'+Math.random()));}catch(e){}
           resolve();
         };
-        tx.onabort=()=>reject(tx.error||Error('保存失败'));
+        tx.onabort=()=>{activeWrites.delete(tx);reject(tx.error||Error('保存失败'));};
         tx.onerror=()=>{};
         for(const [key,raw] of Object.entries(data))tx.objectStore(ST).put(raw,key);
       });
@@ -852,7 +897,8 @@ const _idb = (() => {
       }
     },
     set(k, v) {
-      return enqueue({['wb_'+k]:JSON.stringify(v)}).catch(()=>{
+      return enqueue({['wb_'+k]:JSON.stringify(v)}).catch(error=>{
+        if(error.code==='READ_ONLY_PAGE')return;
         alert('数据库保存失败，请先不要关闭页面。请检查手机空间，并尽快保存完整备份。');
       });
     },
@@ -876,18 +922,24 @@ const _idb = (() => {
 
 const $ = s=>document.querySelector(s);
 const $$ = s=>document.querySelectorAll(s);
+window.addEventListener('pagehide',()=>{
+  if(localStorage.getItem('wb_editorOwner')===editorId){localStorage.removeItem('wb_editorLease');localStorage.removeItem('wb_editorOwner');}
+  editorAllowed=false;editorRetired=true;pauseRetiredTimer();releaseEditor?.();
+});
+window.addEventListener('pageshow',event=>{if(event.persisted)showReadOnly('页面已重新恢复，请重新打开后继续记录。');});
 window.addEventListener('storage',event=>{
-  if(!event.key?.startsWith('wb_')||document.getElementById('otherTabNotice'))return;
-  const notice=document.createElement('div');
-  notice.id='otherTabNotice';
-  notice.style.cssText='position:fixed;inset:0;z-index:9999;background:#fff;padding:30px;font:18px sans-serif;color:#333';
-  notice.textContent='工作台已在另一个页面更新。为保护最新记录，请回到另一个页面继续使用，或关闭其他页面后重新打开这里。';
-  document.body.appendChild(notice);
+  if(!event.key?.startsWith('wb_'))return;
+  if(['wb_editorOwner','wb_editorLease'].includes(event.key)){
+    if(!editorOwns())showReadOnly('工作台已在其他页面接管。此页已停止计时和保存，请重新打开。');
+    return;
+  }
+  if(editorRetired)return;
+  showReadOnly('其他页面更新了工作台数据。此页已停止计时和保存，请关闭其他页面后重新打开。');
 });
 const store = {
   get(k,d){try{const v=localStorage.getItem('wb_'+k);return v?JSON.parse(v):d}catch(e){return d}},
   set(k,v){
-    const raw=JSON.stringify(v);
+    assertEditor();const raw=JSON.stringify(v);
     try{localStorage.setItem('wb_'+k,raw);}
     catch(e){alert('保存失败，手机本地存储空间可能不足。请先备份并检查空间。');throw e;}
     _idb.set(k,JSON.parse(raw));
@@ -926,7 +978,7 @@ document.body.classList.add('has-tabs');
 /* ── iOS 数据恢复：localStorage 被清除时从 IndexedDB 自动恢复 ── */
 await (async function restoreFromIDB() {
   // 使用专用的初始化标记检测（而非业务数据 wb_wishes，避免无心愿时误判丢失）
-  const data=await _idb.readBackup();
+  const data=await _idb.readBackup();assertEditor();
   for(const [key,raw] of Object.entries(data)){
     if(key.startsWith('wb_')&&!isArchiveStorage(key)&&localStorage.getItem(key)===null) localStorage.setItem(key,raw);
   }
@@ -1146,7 +1198,7 @@ function syncBooks(source,base=books){
   });
 }
 async function commitData(values,extra={}){
-  const previous=new Map(),raw={...extra},wasInert=document.body.inert;
+  assertEditor();const previous=new Map(),raw={...extra},wasInert=document.body.inert;
   document.body.inert=true;
   try{
     for(const [key,value] of Object.entries(values)){
@@ -1155,9 +1207,9 @@ async function commitData(values,extra={}){
     }
     await _idb.writeBackup(raw);
   }catch(error){
-    for(const [key,value] of previous){if(value===null)localStorage.removeItem(key);else localStorage.setItem(key,value);}
+    if(editorOwns())for(const [key,value] of previous){if(value===null)localStorage.removeItem(key);else localStorage.setItem(key,value);}
     throw error;
-  }finally{document.body.inert=wasInert;}
+  }finally{if(!editorRetired)document.body.inert=wasInert;}
 }
 async function repairMorningCategory(){
   if(store.get('morningCategoryFixed',false))return;
@@ -1372,7 +1424,7 @@ for(const [id,delta] of [['prevPeriod',1],['nextPeriod',-1]]){
 }
 function refreshArcSel(){
   const arc=archive;const sel=$('#arcSel'),value=sel.value;
-  const keys=[...new Set([...Object.keys(arc),...store.get('sessions',[]).map(s=>monthKey(new Date(s.ts)))])];
+  const keys=availableMonths();
   sel.innerHTML='<option value="">选择月份…</option>'+
     keys.sort().reverse().map(k=>`<option value="${k}">${k}${arc[k]?'':' · 活动记录'}</option>`).join('');
   sel.value=value;
@@ -1408,8 +1460,8 @@ async function saveCurrentMonth(){
   archive=next;refreshArcSel();$('#arcSel').value=k;showPast(k);
 }
 $('#arcSel').onchange=()=>{if($('#arcSel').value){$('#weekArcSel').value='';showPast($('#arcSel').value);}else { $('#past').classList.remove('show'); renderDash(); }};
-function archiveDetails(a, focus) {
-  const journal=Object.entries(a.dailyReflections||{}).filter(([,v])=>v).map(([date,value])=>'<p>'+esc(date)+' · '+esc(value)+'</p>').join('');
+function archiveDetails(a, focus, kind, key) {
+  const journal=Object.entries(periodJournal(kind,key)).filter(([,v])=>v).map(([date,value])=>'<p>'+esc(date)+' · '+esc(value)+'</p>').join('');
   const list = (title, rows) => rows.length ? '<details><summary>'+title+'（'+rows.length+'）</summary>'+rows.map(row=>'<p>'+row+'</p>').join('')+'</details>' : '';
   const wishes = (a.wishesSnap || []).map(w => esc(w.name)+' · '+(w.done?'已勾选':'未勾选'));
   const focusRows = focus.entries.map(([name, minutes]) => esc(name)+' · '+minutes+' 分钟');
@@ -1418,7 +1470,7 @@ function archiveDetails(a, focus) {
     const periodMins=(b.sessions||[]).reduce((n,s)=>n+Number(s.mins||0),0);
     return esc(b.title)+(b.progress?' · '+esc(b.progress):'')+' · 当期阅读 '+periodMins+' 分钟 · '+readingTimeLabel(b)+(logs.length?'<br>当期阅读：'+logs.join('，'):'')+(b.note?'<br>'+esc(b.note):'');
   });
-  return list('当期专注明细', focusRows)+list('归档时打卡状态', wishes)+list('阅读明细', books)+(journal?'<details><summary>每日感悟</summary>'+journal+'</details>':'');
+  return list('当期专注明细', focusRows)+list('归档时打卡状态', wishes)+list('阅读明细', books)+(journal?'<details><summary>每日感悟</summary><p class="refl-sub">与导出一致，包含后来补记和修订</p>'+journal+'</details>':'');
 }
 function monthWeekReview(month) {
   const rows = Object.entries(weekArchive).sort(([a],[b])=>a.localeCompare(b)).map(([key,week])=>{
@@ -1442,7 +1494,10 @@ function showPast(k){
   selectArchiveMode('month');
   $('#weekArcSel').value='';
   const focus = renderDash();
-  const a=archive[k];if(!a){$('#past').classList.remove('show');return;}
+  const a=archive[k];if(!a){
+    $('#past').innerHTML='<b>'+esc(k)+' 的回顾</b> · 当期专注 '+focus.total+' 分钟'+archiveDetails({wishesSnap:[],bookSnap:[]},focus,'month',k);
+    $('#past').classList.add('show');return;
+  }
   const lines=a.bless.filter(Boolean);
   const pl=(a.photoList||[]);
   let html=`<b>${k} 的周末</b> · 当期专注 ${focus.total} 分钟 · 完成 ${a.done} 件 · 心情 ${esc(a.mood||'–')}<br><small>打卡、心情、照片和阅读是保存时的归档快照；看板包含后来补记。</small><br>`+
@@ -1454,7 +1509,7 @@ function showPast(k){
     const bd=bs.filter(b=>b.status==='done').length;
     html+=`<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line);font-size:calc(12px * var(--text-scale,1));color:var(--ink-soft)">📖 ${bs.length} 本 · 当期阅读 ${bm}min${bd?' · 读完 '+bd+' 本':''}</div>`;
   }
-  $('#past').innerHTML=html+archiveDetails(a, focus)+(a.reflection?'<p>💭 '+esc(a.reflection)+'</p>':'');
+  $('#past').innerHTML=html+archiveDetails(a, focus,'month',k)+(a.reflection?'<p>💭 '+esc(a.reflection)+'</p>':'');
   $('#past').insertAdjacentHTML('beforeend',monthWeekReview(k));
   $('#past').querySelectorAll('[data-open-week]').forEach(button=>button.onclick=()=>{
     $('#weekArcSel').value=button.dataset.openWeek;showWeekPast(button.dataset.openWeek);
@@ -1516,6 +1571,7 @@ async function weekArchiveCurrent(wkOverride){
 }
 
 async function resetWeeklyData(nextWishes=wishes){
+  assertEditor();
   const data={wb_done:'{}',wb_timed:'{}',wb_bless:JSON.stringify(['','','']),wb_mood:'""',
     wb_photos:'{}',wb_reflection:'""',wb_wishes:JSON.stringify(nextWishes),wb_lastWeekKey:JSON.stringify(weekKey(new Date()))};
   const previous=new Map();
@@ -1526,7 +1582,7 @@ async function resetWeeklyData(nextWishes=wishes){
     }
     await _idb.writeBackup(data);
   }catch(e){
-    for(const [key,value] of previous){if(value===null)localStorage.removeItem(key);else localStorage.setItem(key,value);}
+    if(editorOwns())for(const [key,value] of previous){if(value===null)localStorage.removeItem(key);else localStorage.setItem(key,value);}
     alert('开启新周失败，已有记录仍保留。请检查空间后重试。');return false;
   }
   done = {}; timed = {}; photos = {};wishes=nextWishes;
@@ -1580,7 +1636,7 @@ function showWeekPast(k){
     const bd = bs.filter(b => b.status === 'done').length;
     html += `<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line);font-size:calc(12px * var(--text-scale,1));color:var(--ink-soft)">📖 ${bs.length} 本 · 当期阅读 ${bm}min${bd ? ' · 读完 ' + bd + ' 本' : ''}</div>`;
   }
-  $('#past').innerHTML = html+archiveDetails(a, focus)+(a.mood?'<p>心情 · '+esc(a.mood)+'</p>':'');
+  $('#past').innerHTML = html+archiveDetails(a, focus,'week',k)+(a.mood?'<p>心情 · '+esc(a.mood)+'</p>':'');
   bindArchiveGallery(photoList, async (index)=>{
     const {id,position} = photoList[index];
     const updatedPhotos={...a.photos,[id]:a.photos[id].filter((_,i)=>i!==position)};
@@ -1632,12 +1688,12 @@ refreshWeekArcSel();
 
 /* ---------- JSON 备份 / 恢复（抗 localStorage 易失） ---------- */
 function isArchiveStorage(key) {
-  return key.startsWith('wb_before')||key.startsWith('wb_previousLocal_')||['wb_photos','wb_covers','wb_archive','wb_weekArchive','wb_activityPhotos'].includes(key);
+  return key.startsWith('wb_editor')|| key.startsWith('wb_before')||key.startsWith('wb_previousLocal_')||['wb_photos','wb_covers','wb_archive','wb_weekArchive','wb_activityPhotos'].includes(key);
 }
 async function backupData(){
   const data=await _idb.readBackup();
   for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i);if(key?.startsWith('wb_')&&!isArchiveStorage(key))data[key]=localStorage.getItem(key);}
-  for(const key of Object.keys(data))if(key.startsWith('wb_before')||key.startsWith('wb_previousLocal_'))delete data[key];
+  for(const key of Object.keys(data))if(key.startsWith('wb_before')||key.startsWith('wb_previousLocal_')||key.startsWith('wb_editor'))delete data[key];
   return data;
 }
 async function preserveBeforeRestore(){
@@ -1679,7 +1735,7 @@ function jsonRestoreFromFile(file){
 function restoreFromJsonObj(p){
   const entries = Object.entries(p.data || {});
   if (!['周末工作台','小美满'].includes(p.app) || ![1,2].includes(p.version) || !entries.length ||
-      entries.some(([key, raw]) => !key.startsWith('wb_') || typeof raw !== 'string')) {
+      entries.some(([key, raw]) => !key.startsWith('wb_') || key.startsWith('wb_editor') || typeof raw !== 'string')) {
     throw Error('无法识别工作台备份');
   }
   entries.forEach(([, raw]) => JSON.parse(raw));
@@ -1693,7 +1749,7 @@ function restoreFromJsonObj(p){
       hideModal();
       const previous = new Map();
       try {
-        await preserveBeforeRestore();
+        assertEditor();await preserveBeforeRestore();assertEditor();
         for (const [key, raw] of entries) {
           previous.set(key, localStorage.getItem(key));
           if (isArchiveStorage(key)) localStorage.removeItem(key);
@@ -1704,7 +1760,7 @@ function restoreFromJsonObj(p){
         localStorage.setItem('wb_recordSchema',schema);
         await _idb.writeBackup({...p.data,wb_recordSchema:schema});
       } catch (err) {
-        for (const [key, raw] of [...previous].reverse()) {
+        for (const [key, raw] of (editorOwns()?[...previous].reverse():[])) {
           if (raw === null) localStorage.removeItem(key);
           else localStorage.setItem(key, raw);
         }
@@ -1768,11 +1824,11 @@ function restoreFromHtml(html){
       {label:'确定恢复',kind:'main',onClick:async()=>{
         const previous=new Map();
         try{
-          await preserveBeforeRestore();
+          await preserveBeforeRestore();assertEditor();
           for(const [key,raw] of Object.entries(data)){previous.set(key,localStorage.getItem(key));localStorage.setItem(key,raw);}
           previous.set('wb_recordSchema',localStorage.getItem('wb_recordSchema'));data.wb_recordSchema='0';localStorage.setItem('wb_recordSchema','0');await _idb.writeBackup(data);
         }catch(e){
-          for(const [key,raw] of previous){if(raw===null)localStorage.removeItem(key);else localStorage.setItem(key,raw);}
+          if(editorOwns())for(const [key,raw] of previous){if(raw===null)localStorage.removeItem(key);else localStorage.setItem(key,raw);}
           alert('恢复失败，原有数据已保留，请检查空间后重试。');return;
         }
         hideModal();location.replace(location.href.split('?')[0]+'?v='+Date.now());
@@ -1786,7 +1842,7 @@ $('#rsFile').onchange=e=>{const f=e.target.files&&e.target.files[0];if(f)jsonRes
 
 /* ---------- 轻量导出 ---------- */
 $('#expBtn').onclick=()=>{
-  const arcs=archive;const months=Object.keys(arcs).sort();
+  const months=availableMonths();
   const body=`<div style="font-size:calc(13px * var(--text-scale,1));color:var(--ink-soft);margin-bottom:10px">导出为独立 HTML 文件（文字与照片内嵌，可离线打开 / 直接 Ctrl+P 打印）。</div>
     <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
       <label style="font-size:calc(13px * var(--text-scale,1))">时间范围</label>
@@ -1812,41 +1868,80 @@ function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','
 function fmtDate(ts){const d=new Date(ts);const p=n=>String(n).padStart(2,'0');
   return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;}
 
+function periodBounds(kind,key){
+  const start=kind==='year'?new Date(Number(key),0,1):new Date(key+(kind==='month'?'-01':'')+'T00:00:00');
+  const end=new Date(start);
+  if(kind==='year')end.setFullYear(end.getFullYear()+1);
+  else if(kind==='month')end.setMonth(end.getMonth()+1);
+  else end.setDate(end.getDate()+7);
+  return {start:Number(start),end:Number(end)};
+}
+function inPeriod(ts,kind,key){const {start,end}=periodBounds(kind,key);return Number(ts)>=start&&Number(ts)<end;}
+function periodSnapshots(kind,key){
+  const {start,end}=periodBounds(kind,key),rows=[];
+  if(kind==='month'&&archive[key])rows.push({type:'month',key,data:archive[key],cross:false});
+  if(kind==='year')for(const [month,data]of Object.entries(archive))if(month.startsWith(key+'-'))rows.push({type:'month',key:month,data,cross:false});
+  for(const [week,data]of Object.entries(weekArchive)){
+    const bounds=periodBounds('week',week);
+    if((kind==='week'&&week===key)||(kind!=='week'&&bounds.start<end&&bounds.end>start))
+      rows.push({type:'week',key:week,data,cross:bounds.start<start||bounds.end>end});
+  }
+  return rows.sort((a,b)=>Number(a.data.at||0)-Number(b.data.at||0));
+}
 function periodSessions(kind,key){
-  const test=s=>Number.isFinite(Number(s.ts))&&(kind==='year'?String(new Date(s.ts).getFullYear())===key:(kind==='week'?weekKey:monthKey)(new Date(s.ts))===key);
   const byId=new Map(),signature=s=>[s.ts,s.name,s.mins].join('|');
-  const snapshots=kind==='week'?[weekArchive[key]]:kind==='month'?[archive[key],...Object.entries(weekArchive).filter(([k])=>k.slice(0,7)===key||monthKey(new Date(new Date(k+'T12:00:00').getTime()+6*86400000))===key).map(([,a])=>a)]:
-    [...Object.entries(archive).filter(([k])=>k.startsWith(key+'-')).map(([,a])=>a),...Object.entries(weekArchive).filter(([k])=>k.startsWith(key+'-')).map(([,a])=>a)];
-  for(const a of snapshots.filter(Boolean))for(const s of a.sessions||[])if(test(s))byId.set(s.id||signature(s),s);
-  const live=store.get('sessions',[]).filter(test);
-  for(const s of live){byId.delete(signature(s));byId.set(s.id||signature(s),s);}
+  for(const {data}of periodSnapshots(kind,key))for(const s of data.sessions||[])if(inPeriod(s.ts,kind,key))byId.set(s.id||signature(s),s);
+  for(const s of store.get('sessions',[]))if(inPeriod(s.ts,kind,key)){byId.delete(signature(s));byId.set(s.id||signature(s),s);}
   return [...byId.values()].sort((a,b)=>Number(a.ts)-Number(b.ts));
 }
+function sessionGroup(session){
+  if(session.wishId)return {key:'wish:'+session.wishId,name:wishes.find(w=>w.id===session.wishId)?.name||session.name||'已移除事项'};
+  if(session.bookId)return {key:'book:'+session.bookId,name:'阅读 · '+(findBook(session.bookId)?.title||session.name||'已移除书籍')};
+  return {key:'name:'+(session.name||'自由专注'),name:session.name||'自由专注'};
+}
+function periodJournal(kind,key){
+  const notes={};
+  for(const {data}of periodSnapshots(kind,key))for(const [date,value]of Object.entries(data.dailyReflections||{}))if(inPeriod(new Date(date+'T12:00:00').getTime(),kind,key))notes[date]=value;
+  for(const [date,value]of Object.entries(store.get('dailyReflections',{})))if(inPeriod(new Date(date+'T12:00:00').getTime(),kind,key))notes[date]=value;
+  return Object.fromEntries(Object.entries(notes).sort(([a],[b])=>a.localeCompare(b)));
+}
+function availableMonths(){
+  const months=new Set([monthKey(new Date()),...Object.keys(archive)]);
+  const add=ts=>{if(Number.isFinite(Number(ts)))months.add(monthKey(new Date(Number(ts))));};
+  store.get('sessions',[]).forEach(s=>add(s.ts));
+  Object.keys(store.get('dailyReflections',{})).forEach(date=>add(new Date(date+'T12:00:00').getTime()));
+  for(const [week,a]of Object.entries(weekArchive)){
+    add(new Date(week+'T12:00:00').getTime());const end=new Date(week+'T12:00:00');end.setDate(end.getDate()+6);add(end.getTime());
+    (a.sessions||[]).forEach(s=>add(s.ts));Object.keys(a.dailyReflections||{}).forEach(date=>add(new Date(date+'T12:00:00').getTime()));
+  }
+  return [...months].sort().reverse();
+}
 function exportData(scope,mk){
-  const now=new Date(),kind=scope==='week'?'week':scope==='month'?'month':'year';
-  const key=kind==='week'?weekKey(now):kind==='month'?mk:String(now.getFullYear());
-  const testDate=date=>kind==='week'?weekKey(new Date(date+'T12:00:00'))===key:date.startsWith(key);
-  const snapshots=kind==='week'?[weekArchive[key]]:kind==='month'?[archive[key],...Object.entries(weekArchive).filter(([k])=>k.startsWith(key)).map(([,a])=>a)]:
-    [...Object.entries(archive).filter(([k])=>k.startsWith(key+'-')).map(([,a])=>a),...Object.entries(weekArchive).filter(([k])=>k.startsWith(key+'-')).map(([,a])=>a)];
-  const active=kind==='week'?key===weekKey(now):kind==='month'?key===monthKey(now):key===String(now.getFullYear());
-  const sess=periodSessions(kind,key),periodPhotos=sess.flatMap(picturesFor);
-  const journal={},wishMap=new Map(),bookMap=new Map(),blessText=[];
-  for(const a of snapshots.filter(Boolean)){
-    for(const [date,value] of Object.entries(a.dailyReflections||{}))if(testDate(date))journal[date]=value;
+  const kind=scope==='week'?'week':scope==='month'?'month':'year';
+  const key=kind==='week'?weekKey(new Date()):kind==='month'?(mk||monthKey(new Date())):String(new Date().getFullYear());
+  const snapshots=periodSnapshots(kind,key),sess=periodSessions(kind,key),journal=periodJournal(kind,key);
+  const photoMap=new Map(),wishMap=new Map(),bookMap=new Map(),blessText=[];
+  const addPhoto=(url,label)=>{if(!photoMap.has(url))photoMap.set(url,{url,label});};
+  for(const s of sess)for(const url of picturesFor(s))addPhoto(url,localDateValue(new Date(s.ts))+' · '+sessionGroup(s).name);
+  for(const row of snapshots){
+    const a=row.data,crossNote=row.cross?'跨月/跨年周记录，照片日期未记录':'归档相册，照片日期未记录';
     for(const w of a.wishesSnap||[])wishMap.set(w.id||w.name,w);
     for(const b of a.bookSnap||[]){const matches=books.filter(x=>x.title===b.title);bookMap.set(b.id||(matches.length===1?matches[0].id:b.title),b);}
-    blessText.push(...(a.bless||[]).filter(Boolean));
-    periodPhotos.push(...(a.photoList||[]).map(p=>p.url),...Object.values(a.photos||{}).flat());
+    blessText.push(...(a.bless||[]).filter(Boolean).map(t=>row.cross?row.key+' 起的一周 · '+t:t));
+    for(const p of a.photoList||[])addPhoto(p.url,crossNote);
+    for(const url of Object.values(a.photos||{}).flat())addPhoto(url,crossNote);
   }
-  for(const [date,value] of Object.entries(store.get('dailyReflections',{})))if(testDate(date))journal[date]=value;
-  if(active){
-    if(kind==='week'||!snapshots.some(Boolean))for(const w of wishes.filter(w=>!w.archived))wishMap.set(w.id,{...w,done:!!done[w.id],timed:sessionsForWish(w,sess).reduce((n,s)=>n+Number(s.mins||0),0)});
-    periodPhotos.push(...Object.values(photos).flat());blessText.push(...bless.filter(Boolean));
+  if(inPeriod(Date.now(),kind,key)){
+    if(kind==='week'||!snapshots.length)for(const w of wishes.filter(w=>!w.archived))wishMap.set(w.id,{...w,done:!!done[w.id],timed:sessionsForWish(w,sess).reduce((n,s)=>n+Number(s.mins||0),0)});
+    Object.values(photos).flat().forEach(url=>addPhoto(url,'本周相册，照片日期未记录'));blessText.push(...bless.filter(Boolean));
   }
   for(const b of books){const logs=sess.filter(s=>s.bookId===b.id);if(logs.length)bookMap.set(b.id,{...b,sessions:logs});}
-  const bookSnap=[...bookMap.values()].map(b=>({...b,periodMins:(b.sessions||[]).filter(x=>testDate(localDateValue(new Date(x.ts)))).reduce((n,x)=>n+Number(x.mins||0),0)}));
+  const bookSnap=[...bookMap.values()].map(b=>({...b,periodMins:(b.sessions||[]).filter(x=>inPeriod(x.ts,kind,key)).reduce((n,x)=>n+Number(x.mins||0),0)}));
   const cat={};for(const x of sess)cat[x.g||'free']=(cat[x.g||'free']||0)+Number(x.mins||0);
-  return {label:kind==='week'?key+' 起的一周':kind==='month'?key+' 月':key+' 年',key,focusTotal:sess.reduce((n,x)=>n+Number(x.mins||0),0),cat,wishSnap:[...wishMap.values()],sess,moods:store.get('moodLog',[]).filter(m=>testDate(localDateValue(new Date(m.ts)))),blessText:[...new Set(blessText)],periodPhotos:[...new Set(periodPhotos)],bookSnap,journal};
+  return {label:kind==='week'?key+' 起的一周':kind==='month'?key+' 月':key+' 年',key,
+    focusTotal:sess.reduce((n,x)=>n+Number(x.mins||0),0),cat,wishSnap:[...wishMap.values()],
+    sess:sess.map(s=>({...s,name:sessionGroup(s).name})),moods:store.get('moodLog',[]).filter(m=>inPeriod(m.ts,kind,key)),
+    blessText:[...new Set(blessText)],periodPhotos:[...photoMap.keys()],photoDetails:[...photoMap.values()],bookSnap,journal};
 }
 function genExport(scope,mk){
   const data=exportData(scope,mk),html=buildExportHTML(data);
@@ -1878,7 +1973,7 @@ function buildExportHTML(d){
     ? d.blessText.map((t,i)=>`<div class="bless">${i+1}. ${esc(t)}</div>`).join('')
     : '<div class="muted">暂无小确幸记录</div>';
   const photoHtml=d.periodPhotos.length
-    ? `<div class="gallery">${d.periodPhotos.map(u=>`<img src="${u}"/>`).join('')}</div>`
+    ? `<div class="gallery">${(d.photoDetails||d.periodPhotos.map(url=>({url,label:''}))).map(p=>`<figure><img src="${esc(p.url)}" alt="回顾照片"><figcaption>${esc(p.label)}</figcaption></figure>`).join('')}</div>`
     : '<div class="muted">本期无照片</div>';
   const bookHtml=(d.bookSnap&&d.bookSnap.length)
     ? `<table><thead><tr><th>书名</th><th>状态</th><th>进度</th><th>时长</th><th>感悟</th></tr></thead><tbody>${
@@ -1905,7 +2000,7 @@ function buildExportHTML(d){
     .moodrow:first-child{border-top:none}
     .bless{padding:4px 0;font-size:calc(14px * var(--text-scale,1))}
     .gallery{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}
-    .gallery img{width:140px;height:140px;object-fit:cover;border-radius:12px;border:1px solid var(--line)}
+    .gallery figure{width:140px}.gallery figcaption{font-size:12px;color:var(--soft);line-height:1.5;margin-top:4px}.gallery img{width:140px;height:140px;object-fit:cover;border-radius:12px;border:1px solid var(--line)}
     .foot{text-align:center;color:var(--soft);font-size:calc(12px * var(--text-scale,1));padding:18px 0}
     @media print{body{background:#fff;padding:0}.card{box-shadow:none;break-inside:avoid}.hd{padding-top:0}}
   </style></head><body><div class="wrap">
@@ -1915,7 +2010,7 @@ function buildExportHTML(d){
     <div class="card"><h2>⏱ 专注明细记录</h2>${sessRows}</div>
     <div class="card"><h2>🌤 心情选择记录</h2>${moodRows}</div>
     <div class="card"><h2>✨ 每周三件小确幸</h2>${blessRows}${photoHtml}</div>
-    <div class="card"><h2>💭 每日感悟</h2>${Object.entries(d.journal||{}).sort(([a],[b])=>a.localeCompare(b)).filter(([,v])=>v).map(([date,value])=>'<p><b>'+esc(date)+'</b><br>'+esc(value).replace(/\\n/g,'<br>')+'</p>').join('')||'<p>本期暂无感悟</p>'}</div>
+    <div class="card"><h2>💭 每日感悟</h2>${Object.entries(d.journal||{}).sort(([a],[b])=>a.localeCompare(b)).filter(([,v])=>v).map(([date,value])=>'<p><b>'+esc(date)+'</b><br>'+esc(value).replaceAll(String.fromCharCode(10),'<br>')+'</p>').join('')||'<p>本期暂无感悟</p>'}</div>
     <div class="card"><h2>📖 阅读记录</h2>${bookHtml}</div>
     <div class="foot">由小美满本地导出 · 所有素材轻量化存档 · 离线可完整浏览</div>
   </div></body></html>`;
@@ -2149,7 +2244,9 @@ function renderReadStats(){
 }
 
 /* ---------- 柔和弹窗 ---------- */
+let modalDismiss=null;
 function showModal(o){
+  modalDismiss=o.onDismiss||null;
   $('#mTitle').textContent=o.title||'';
   $('#mTitle').style.display=o.title?'':'none';
   $('#mBody').innerHTML=o.body||'';
@@ -2162,8 +2259,10 @@ function showModal(o){
   });
   $('#mask').classList.add('show');
 }
-function hideModal(){$('#mask').classList.remove('show');}
-$('#mask').addEventListener('click',e=>{if(e.target===$('#mask'))hideModal();});
+function hideModal(){modalDismiss=null;$('#mask').classList.remove('show');}
+function dismissModal(){const callback=modalDismiss;hideModal();callback?.();}
+$('#mask').addEventListener('click',e=>{if(e.target===$('#mask'))dismissModal();});
+document.addEventListener('keydown',event=>{if(event.key==='Escape'&&$('#mask').classList.contains('show')){event.preventDefault();dismissModal();}});
 
 /* ---------- 拍照记录 ---------- */
 let photoTarget=null,photoSessionTarget=null;
@@ -2514,6 +2613,7 @@ function stopAmbient(){
 const DUR={focus:25*60,relax:5*60};
 let mode='focus',total=DUR[mode],left=total,timer=null,running=false,linkedId=null,presetName='',timerBookId=null;
 let runStartTs=0,runStartLeft=0,timerExpanded=false;
+pauseRetiredTimer=()=>{if(running&&runStartTs)left=calcLeft();running=false;clearInterval(timer);timer=null;runStartTs=0;};
 $('#timerExpand').onclick=()=>{timerExpanded=!timerExpanded;render();};
 const R=94,C=2*Math.PI*R;
 $('#prog').style.strokeDasharray=C;
@@ -2547,6 +2647,7 @@ function calcLeft(){if(!running||!runStartTs)return left;
   return Math.max(0,runStartLeft-Math.floor((Date.now()-runStartTs)/1000));}
 let finishBusy=false,timerRunId=null,timerSaveFailed=false;
 async function finishTimer(partial=false){
+  if(!editorOwns()){pauseRetiredTimer();return false;}
   if(finishBusy||(!running&&!partial&&!timerSaveFailed)||(partial&&left<=0&&!timerSaveFailed))return false;
   if(running)left=calcLeft();
   if(!partial)left=0;
@@ -2575,11 +2676,11 @@ async function finishTimer(partial=false){
       ]});
     }
     return true;
-  }catch(e){timerSaveFailed=true;left=remaining;runStartTs=0;render();setState('保存失败，已暂停，请重试');alert('本次记录未保存，请保留页面，点击结束并记录重试。');return false;}
+  }catch(e){if(!editorOwns())return false;timerSaveFailed=true;left=remaining;runStartTs=0;render();setState('保存失败，已暂停，请重试');alert('本次记录未保存，请保留页面，点击结束并记录重试。');return false;}
   finally{finishBusy=false;}
 }
-function tick(){left=calcLeft();if(left<=0){finishTimer();return;}render();}
-function start(){if(running||finishBusy)return;if(timerSaveFailed){finishTimer(left>0);return;}if(left<=0){left=total;timerRunId=null;}if(!timerRunId)timerRunId=uid();running=true;runStartTs=Date.now();runStartLeft=left;updateIdle();timer=setInterval(tick,1000);
+function tick(){if(!editorOwns()){pauseRetiredTimer();return;}left=calcLeft();if(left<=0){finishTimer();return;}render();}
+function start(){if(!editorOwns()){assertEditor();return;}if(running||finishBusy)return;if(timerSaveFailed){finishTimer(left>0);return;}if(left<=0){left=total;timerRunId=null;}if(!timerRunId)timerRunId=uid();running=true;runStartTs=Date.now();runStartLeft=left;updateIdle();timer=setInterval(tick,1000);
   $('#startBtn').textContent='暂停';setState('享受当下时光');render();saveTimer();}
 function stop(){if(running)left=calcLeft();running=false;runStartTs=0;clearInterval(timer);timer=null;updateIdle();
   $('#startBtn').textContent=left===total?'开始':'继续';
@@ -2589,7 +2690,7 @@ function confirmTimerSwitch(action){
   if(running) left=calcLeft();
   if(left>=total||left<=0){action();return;}
   if(running) stop();
-  showModal({title:'切换计时',body:'当前计时已暂停，你可以先记录已完成的时间。',buttons:[
+  showModal({title:'切换计时',body:'当前计时已暂停，你可以先记录已完成的时间。',onDismiss:()=>{if(wasRunning&&editorOwns())start();},buttons:[
     {label:wasRunning?'继续当前计时':'保持暂停',onClick:()=>{hideModal();if(wasRunning)start();}},
     {label:'放弃并切换',onClick:()=>{hideModal();action();}},
     ...(mode==='focus' && total-left>=30?[{label:'记录并切换',kind:'main',onClick:async()=>{if(await finishTimer(true)){hideModal();action();}}}]:[])
@@ -2719,26 +2820,27 @@ function renderDash(){
   const later=snapshot?ss.filter(s=>!existing.has(s.id||[s.ts,s.name,s.mins].join('|'))):[];
   $('#dashTitle').textContent = (week ? week+' 起的一周' : month || '本月')+'专注看板';
   $('#dashLabel').textContent = '当期专注分钟';
-  const byName = Object.create(null);
+  const byGroup=new Map();
   for (const session of ss) {
     const minutes = Number(session.mins);
     if (!Number.isFinite(minutes) || minutes <= 0) continue;
-    const name = session.name || '自由专注';
-    byName[name] = (byName[name] || 0) + minutes;
+    const group=sessionGroup(session);
+    if(!byGroup.has(group.key))byGroup.set(group.key,{...group,minutes:0,logs:[]});
+    const row=byGroup.get(group.key);row.minutes+=minutes;row.logs.push(session);
   }
-  const total = Object.values(byName).reduce((sum, minutes) => sum + minutes, 0);
+  const groups=[...byGroup.values()].sort((a,b)=>b.minutes-a.minutes);
+  const total=groups.reduce((sum,row)=>sum+row.minutes,0);
   $('#dashTotal').textContent = total;
-  const entries=Object.entries(byName).sort((a,b)=>b[1]-a[1]);
+  const entries=groups.map(row=>[row.name,row.minutes]);
   const max=entries.length?entries[0][1]:1;
   $('#dashBars').innerHTML = entries.length
-    ? entries.map(([name,minutes])=>{
-        const logs=ss.filter(s=>(s.name||'自由专注')===name);
+    ? groups.map(({name,minutes,logs})=>{
         const rows=logs.map(s=>'<p>'+esc(new Date(s.ts).toLocaleString())+' · '+Number(s.mins)+' 分钟'+(later.includes(s)?' · 后来补记':'')+(s.id?' <button type="button" data-edit-session="'+esc(s.id)+'">编辑</button>':'')+'</p>'+(s.photos||activityPhotos[s.id]||[]).map((u,i)=>'<img class="weekly-thumb activity-photo" data-session="'+esc(s.id||'')+'" data-index="'+i+'" src="'+esc(u)+'" alt="活动照片">').join('')).join('');
         return '<details><summary class="dbar"><span class="dn">'+esc(name)+'</span><span class="dtrack"><i style="width:'+Math.round(minutes/max*100)+'%"></i></span><span class="dv">'+minutes+'min ›</span></summary>'+rows+'<p>小计 '+minutes+' 分钟</p></details>';
       }).join('')
     : '<div class="empty" style="padding:8px">这段时间没有可显示的专注记录</div>';
   if (ss.length && (week || month)) {
-    const rows = ss.map(s=>'<p>'+esc(new Date(s.ts).toLocaleString())+' · '+esc(s.name)+' · '+Number(s.mins)+' 分钟</p>');
+    const rows = ss.map(s=>'<p>'+esc(new Date(s.ts).toLocaleString())+' · '+esc(sessionGroup(s).name)+' · '+Number(s.mins)+' 分钟</p>');
     $('#dashBars').insertAdjacentHTML('beforeend','<details><summary>逐次专注记录（'+ss.length+'）</summary>'+rows.join('')+'</details>');
   }
   if(snapshot && later.length){
@@ -2855,6 +2957,7 @@ if(beforeRestore){$('#beforeRestoreDownload').hidden=false;$('#beforeRestoreDown
 if(!$('#mask').classList.contains('show'))await checkNewWeek();
 document.body.inert=false;
 })().catch(error=>{
+  if(editorRetired||error.code==='READ_ONLY_PAGE'){showReadOnly('此页已停止保存，请关闭其他工作台页面后重新打开。');return;}
   document.body.inert=false;
   document.body.innerHTML='<main style="padding:24px">数据读取失败。请不要清除浏览器数据，检查设备空间后重新打开工作台。</main>';
   console.error(error);
