@@ -1124,7 +1124,7 @@ async function commitData(values,extra={}){
   }finally{document.body.inert=wasInert;}
 }
 async function migrateRecords(){
-  if(store.get('recordSchema',0)>=3)return;
+  if(store.get('recordSchema',0)>=3){if(localStorage.getItem('wb_wishes')===null)await commitData({wishes});return;}
   const original=store.get('sessions',[]),used=new Set();
   const sessions=original.map(s=>{
     const id=s.id&&!used.has(s.id)?s.id:uid();used.add(id);
@@ -1146,7 +1146,7 @@ async function migrateRecords(){
     return {...b,legacyMins};
   });
   const migratedBooks=syncBooks(sessions,nextBooks);
-  await commitData({sessions,books:migratedBooks,recordSchema:3},{wb_beforeRecordsV3:JSON.stringify({sessions:original,books,wishes})});
+  await commitData({sessions,books:migratedBooks,wishes,recordSchema:3},{wb_beforeRecordsV3:JSON.stringify({sessions:original,books,wishes})});
   books=migratedBooks;
 }
 // 照片/封面/归档存 IndexedDB：异步加载后渲染；首次从 localStorage 迁移到 IDB 并移除
