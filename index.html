@@ -194,9 +194,32 @@
     padding:3px 9px;border-radius:var(--r-pill);border:1px solid var(--line);white-space:nowrap}
   .item .ncmini{font-size:10px;color:var(--ink-soft);white-space:nowrap}
   .item .photo-thumb{width:30px;height:30px;border-radius:8px;object-fit:cover;cursor:pointer;border:1px solid var(--line)}
-  .item.done{background:var(--bg2);opacity:.72}
+  /* 清单：名称、计时和次数同一行；照片独立为第二行，信息不再挤成一条宽带。 */
+  .item{align-items:flex-start}
+  .item .ibody{gap:7px}
+  .item-head{width:100%;display:flex;align-items:center;gap:8px;min-width:0}
+  .item-head .name{flex:1}
+  .item-actions{display:flex;align-items:center;gap:6px;flex:0 0 auto;min-width:0}
+  .item .timer-ic{width:38px;height:38px;font-size:12px}
+  .item .photo-entry{align-self:flex-start;min-height:36px;min-width:0;padding:0;border:0;background:transparent;
+    display:flex;align-items:center;gap:5px;color:var(--ink-soft);font:inherit;font-size:11.5px;line-height:1;cursor:pointer}
+  .item .photo-entry .photo-thumb{width:36px;height:36px;border-radius:9px}
+  .item .photo-entry .photo-count{padding-left:1px;white-space:nowrap}
+  .item .photo-entry.empty-photo{padding:0 2px;color:var(--ink-soft);opacity:.82}
+  .item .photo-entry.empty-photo span{border:1px dashed var(--line);border-radius:var(--r-pill);padding:6px 10px}
+  .item.done{background:var(--bg2);opacity:1}
   .item.done .name{color:var(--ink-soft);text-decoration:line-through;text-decoration-color:rgba(136,130,153,.45);text-decoration-thickness:1px}
-  .item.done .time{opacity:.4}
+  .item.done .time{opacity:.68}
+  .item.done .photo-entry{opacity:1}
+  @media(max-width:560px){
+    .item{padding:10px 11px;margin-bottom:7px}
+    .item .check{width:20px;height:20px}
+    .item .name{font-size:15px}
+    .item .timer-ic{width:36px;height:36px}
+    .item .time{font-size:11px;padding:3px 8px}
+    .item .photo-entry{min-height:34px}
+    .item .photo-entry .photo-thumb{width:34px;height:34px;border-radius:8px}
+  }
   .empty{padding:20px 10px;text-align:center;color:var(--ink-soft);font-size:13.5px;line-height:1.8}
   .empty b{color:#6a5aa0;font-weight:500}
 
@@ -903,16 +926,16 @@ function buildItem(w){
     <span class="check"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5"
       stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg></span>
     <div class="ibody">
-      <span class="cat ${w.g}">${catLabel}</span>
-      <span class="name">${esc(w.name)}<span class="ph-dot${needPhoto?' show':''}"></span></span>
-    </div>
-    <div class="iright">
-      <button type="button" class="photo-entry" aria-label="${photoCount?'查看本周照片，共 '+photoCount+' 张':'添加照片'}">${previewPictures.length?previewPictures.map(url=>`<img class="photo-thumb" src="${esc(url)}" alt="">`).join('')+' '+photoCount+'张':'📷'}</button>
-
-      ${isReadingWish(w)&&readingHint(w.name)?`<span class="book-ic has" title="阅读记录">📖</span>`:''}
-      <span class="timer-ic" title="点击直接启动计时器">⏱</span>
-      <span class="time">${dispTime}</span>
-      ${w.count===false?'<span class="ncmini">不计入</span>':''}
+      <div class="item-head">
+        <span class="name">${esc(w.name)}<span class="ph-dot${needPhoto?' show':''}"></span></span>
+        <div class="item-actions">
+          ${isReadingWish(w)&&readingHint(w.name)?`<span class="book-ic has" title="阅读记录">📖</span>`:''}
+          <button type="button" class="timer-ic" title="点击直接启动计时器" aria-label="启动 ${esc(w.name)} 计时">⏱</button>
+          <span class="time">${dispTime}</span>
+          ${w.count===false?'<span class="ncmini">不计入</span>':''}
+        </div>
+      </div>
+      <button type="button" class="photo-entry${photoCount?'':' empty-photo'}" aria-label="${photoCount?'查看本周照片，共 '+photoCount+' 张':'添加照片'}">${previewPictures.length?previewPictures.map((url,i)=>`<img class="photo-thumb" src="${esc(url)}" alt="${esc(w.name)} 照片 ${i+1}">`).join('')+'<span class="photo-count">${photoCount}张</span>':'<span>📷 添加照片</span>'}</button>
     </div>`;
   el.querySelector('.check').addEventListener('click',e=>{
     e.preventDefault();e.stopPropagation();
