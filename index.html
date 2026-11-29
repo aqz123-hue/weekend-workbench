@@ -2138,8 +2138,10 @@ function showActivityDetail(id){
   ]});
   $('#mBody').querySelectorAll('[data-detail-index]').forEach(img=>img.onclick=()=>openActivityPhotos(item,Number(img.dataset.detailIndex)));
 }
-function showActivityHistory(w){
-  const records=store.get('sessions',[]).filter(s=>s.name===w.name).slice().reverse();
+function showActivityHistory(w,selectedMonth=monthKey(new Date())){
+  const records=store.get('sessions',[])
+    .filter(s=>s.name===w.name&&monthKey(new Date(s.ts))===selectedMonth)
+    .slice().sort((a,b)=>Number(b.ts)-Number(a.ts));
   const rows=records.map(s=>'<div style="padding:8px;border-bottom:1px solid var(--line)">'+
     esc(new Date(s.ts).toLocaleDateString())+' · '+Number(s.mins)+' 分钟'+
     (s.id?' <button type="button" data-history-id="'+esc(s.id)+'">编辑</button>':'')+
@@ -2149,20 +2151,23 @@ function showActivityHistory(w){
   const body='<h3>本周照片（'+projectPhotos.length+'）</h3>'+
     (previews||'<p>还没有本周照片</p>')+
     '<p><button type="button" id="historyAddPhoto">＋ 添加照片</button></p>'+
-    '<h3>活动记录（'+records.length+'）</h3>'+(rows||'<p>还没有活动记录</p>');
+    '<h3>活动记录（'+records.length+'）</h3>'+
+    '<label for="historyMonth">查看月份 </label><input type="month" id="historyMonth" value="'+esc(selectedMonth)+'">'+
+    (rows||'<p>这个月还没有活动记录</p>');
   showModal({title:w.name+' · 查看记录',body,buttons:[{label:'完成',onClick:hideModal}]});
+  $('#historyMonth').onchange=e=>{if(e.target.value)showActivityHistory(w,e.target.value);};
   $('#historyAddPhoto').onclick=()=>{hideModal();pickPhotos(w.id);};
   $('#mBody').querySelectorAll('[data-project-photo]').forEach(img=>img.onclick=()=>{
     viewPhotos(projectPhotos,Number(img.dataset.projectPhoto),async i=>{
       const updated={...photos,[w.id]:projectPhotos.filter((_,pos)=>pos!==i)};
       await _idb.writeBackup({wb_photos:JSON.stringify(updated)});
-      photos=updated;renderWishes();showActivityHistory(w);
+      photos=updated;renderWishes();showActivityHistory(w,selectedMonth);
     },()=>{hideModal();pickPhotos(w.id);});
   });
   $('#mBody').querySelectorAll('[data-history-id]').forEach(btn=>btn.onclick=()=>editActivity(btn.dataset.historyId));
   $('#mBody').querySelectorAll('.history-photo').forEach(img=>img.onclick=()=>{
     const s=records.find(x=>x.id===img.dataset.historyPhoto);
-    if(s)openActivityPhotos(s,Number(img.dataset.index),()=>showActivityHistory(w));
+    if(s)openActivityPhotos(s,Number(img.dataset.index),()=>showActivityHistory(w,selectedMonth));
   });
 }
 function openActivityPhotos(session,index,afterDelete){
