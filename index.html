@@ -737,21 +737,6 @@ const _idb = (() => {
         alert('数据库保存失败，请先不要关闭页面。请检查手机空间，并尽快保存完整备份。');
       });
     },
-    async exportAll() {
-      try {
-        const db = await open();
-        return new Promise(ok => {
-          const t = db.transaction(ST, 'readonly');
-          const rk = t.objectStore(ST).getAllKeys();
-          const rv = t.objectStore(ST).getAll();
-          let keys = null, vals = null;
-          rk.onsuccess = () => { keys = rk.result; if (vals !== null) ok({ keys, vals }); };
-          rv.onsuccess = () => { vals = rv.result; if (keys !== null) ok({ keys, vals }); };
-          rk.onerror = () => ok({ keys: [], vals: [] });
-          rv.onerror = () => ok({ keys: [], vals: [] });
-        });
-      } catch (e) { return { keys: [], vals: [] }; }
-    },
     async readBackup() {
       await pending;
       const db = await open();
@@ -766,14 +751,6 @@ const _idb = (() => {
     },
     async writeBackup(data) {
       return enqueue(data);
-    },
-    /** 删除一项 */
-    del(k) {
-      open().then(db => {
-        try { const t = db.transaction(ST, 'readwrite');
-          t.objectStore(ST).delete('wb_' + k);
-        } catch (e) {}
-      }).catch(() => {});
     }
   };
 })();
@@ -795,11 +772,6 @@ const store = {
     try{localStorage.setItem('wb_'+k,raw);}
     catch(e){alert('保存失败，手机本地存储空间可能不足。请先备份并检查空间。');throw e;}
     _idb.set(k,JSON.parse(raw));
-  },
-  // 恢复专用：写入原始 JSON 字符串，并同步镜像到 IndexedDB（避免双层存储失步 → 数据回退）
-  setRaw(k,raw){
-    try{ localStorage.setItem(k,raw); }catch(e){ /* localStorage 配额满时静默，IDB 仍会写入 */ }
-    try{ _idb.set(k.slice(3),JSON.parse(raw)); }catch(e){}
   }
 };
 
@@ -1581,7 +1553,17 @@ function restoreFromHtml(html){
     body:'已从 HTML 快照识别 '+wishes.length+' 条心愿、'+sessions.length+' 条专注、'+books.length+' 本书、'+moods.length+' 条心情。'+
          '<br><span style="color:var(--ink-soft);font-size:12px">注意：HTML 是展示存档，分类/逐张照片等字段可能缺失；完整恢复请用「💾 备份」导出的 JSON。将覆盖当前数据，确定继续？</span>',
     buttons:[
-      {label:'确定恢复',kind:'main',onClick:()=>{Object.keys(data).forEach(k=>store.setRaw(k,data[k]));localStorage.setItem('wb_initialized','1');hideModal();location.replace(location.href.split('?')[0]+'?v='+Date.now());}},
+      {label:'确定恢复',kind:'main',onClick:async()=>{
+        const previous=new Map();
+        try{
+          for(const [key,raw] of Object.entries(data)){previous.set(key,localStorage.getItem(key));localStorage.setItem(key,raw);}
+          await _idb.writeBackup(data);
+        }catch(e){
+          for(const [key,raw] of previous){if(raw===null)localStorage.removeItem(key);else localStorage.setItem(key,raw);}
+          alert('恢复失败，原有数据已保留，请检查空间后重试。');return;
+        }
+        hideModal();location.replace(location.href.split('?')[0]+'?v='+Date.now());
+      }},
       {label:'取消',onClick:()=>hideModal()}
     ]});
 }
@@ -2246,7 +2228,7 @@ function setRingColor(elapsed){
   $('#tg0').setAttribute('stop-color',a);$('#tg1').setAttribute('stop-color',b);
 }
 function render(){
-  $('#endBtn').hidden = mode!=='focus'||left>=total;
+  $('#endBtn').hidden = mode!=='focus'||left>=total||left<=0;
   const m=String(Math.floor(left/60)).padStart(2,'0');
   const s=String(left%60).padStart(2,'0');
   $('#tDisplay').textContent=`${m}:${s}`;
@@ -2268,11 +2250,11 @@ function logSession(mins,name,g){
   store.set('sessions',ss);$('#stFocus').textContent=weekFocusMin();renderDash();
 }
 function finishTimer(partial=false){
-  if(!running&&!partial)return;
+  if((!running&&!partial)||(partial&&left<=0))return;
   const elapsed=partial?Math.round((total-left)/60):Math.round(total/60);
   if(elapsed<1){alert('不足一分钟，暂时无法记录。');return;}
   running=false;clearInterval(timer);timer=null;left=0;runStartTs=0;updateIdle();
-  render();setState('很棒，完成这段专注');saveTimer();
+  render();$('#startBtn').textContent='再次开始';setState('很棒，完成这段专注');saveTimer();
   if (mode === 'relax') {
     setState('小憩结束'); stopAmbient(); chime(); return;
   }
@@ -2299,17 +2281,18 @@ function finishTimer(partial=false){
   chime();
 }
 function tick(){left=calcLeft();if(left<=0){finishTimer();return;}render();}
-function start(){if(running)return;running=true;runStartTs=Date.now();runStartLeft=left;updateIdle();timer=setInterval(tick,1000);
+function start(){if(running)return;if(left<=0){left=total;linkedId=null;$('#timerCard').classList.remove('linked');render();}running=true;runStartTs=Date.now();runStartLeft=left;updateIdle();timer=setInterval(tick,1000);
   $('#startBtn').textContent='暂停';setState('享受当下时光');saveTimer();}
 function stop(){if(running)left=calcLeft();running=false;runStartTs=0;clearInterval(timer);timer=null;updateIdle();
   $('#startBtn').textContent=left===total?'开始':'继续';
-  if(left>0&&left<total)setState('短暂休息一下');saveTimer();}
+  if(left>0&&left<total)setState('短暂休息一下');render();saveTimer();}
 function confirmTimerSwitch(action){
+  const wasRunning=running;
   if(running) left=calcLeft();
   if(left>=total||left<=0){action();return;}
   if(running) stop();
   showModal({title:'切换计时',body:'当前计时已暂停，你可以先记录已完成的时间。',buttons:[
-    {label:'继续当前计时',onClick:()=>{hideModal();start();}},
+    {label:wasRunning?'继续当前计时':'保持暂停',onClick:()=>{hideModal();if(wasRunning)start();}},
     {label:'放弃并切换',onClick:()=>{hideModal();action();}},
     ...(mode==='focus' && total-left>=30?[{label:'记录并切换',kind:'main',onClick:()=>{hideModal();finishTimer(true);hideModal();action();}}]:[])
   ]});
@@ -2323,6 +2306,7 @@ function setMode(md){
 $$('.mode-btn').forEach(b=>b.onclick=()=>confirmTimerSwitch(()=>setMode(b.dataset.mode)));
 function linkTimer(w){confirmTimerSwitch(()=>startLinkedTimer(w));}
 function startLinkedTimer(w){
+  running=false;clearInterval(timer);timer=null;runStartTs=0;
   total=(w.min>0?w.min:25)*60;left=total;linkedId=w.id;mode='focus';
   $$('.mode-btn').forEach(b=>b.classList.toggle('active',b.dataset.mode==='focus'));
   $('#timerCard').classList.add('linked');
