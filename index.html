@@ -454,6 +454,19 @@
   .page.active{display:flex;flex-direction:column;gap:18px}
 .archive-nav{margin:12px 0;display:grid;gap:8px}.archive-nav button,.archive-nav select{font:inherit;color:inherit;background:var(--card,white);border:1px solid var(--line);border-radius:10px;padding:8px;min-height:42px}.archive-nav [aria-pressed=true]{font-weight:bold;border-color:currentColor}.period-picker{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:6px}.period-picker select{width:100%;min-width:0}.archive-nav button:disabled{opacity:.4}.weekly-thumb{width:40px;height:40px;object-fit:cover;vertical-align:middle;border-radius:7px}.weekly-review>details{margin:.7em 0}.dbar summary{cursor:pointer}
 </style>
+<style>
+.item{align-items:center}.item .cat,.item .photo-entry,.item .record-quick,.item .book-ic,.item .ncmini{display:none}
+.item .iright{flex:0 0 auto;align-self:center}.item .time{white-space:normal;text-align:right;border:0;padding:2px 4px}
+@media(max-width:560px){.item{flex-wrap:nowrap}.item .iright{flex-basis:auto;flex-wrap:nowrap}}
+.wish-group>summary,.wish-completed>summary{cursor:pointer;padding:8px 2px;color:var(--ink-soft);font-size:13px}
+.wish-group,.wish-completed{margin-top:8px}.wish-completed{border-top:1px solid var(--line);padding-top:7px}
+.book-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.book-add,.book-actions button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;min-height:40px;padding:7px 12px}
+.book-summary{display:flex;gap:10px;flex-wrap:wrap;color:var(--ink-soft);font-size:13px;margin:10px 0}
+.book-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.book-actions button{font-size:13px;padding:6px 9px}.book-details{margin:10px 0;color:var(--ink-soft);font-size:13px}
+.book-detail-row-compact{display:grid;gap:6px;margin:12px 0}.book-detail-row-compact input,.book-detail-row-compact textarea{font:inherit;font-size:16px;width:100%;padding:9px;box-sizing:border-box}
+.timer-floating{position:fixed;bottom:74px;left:12px;right:12px;z-index:35;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;box-shadow:0 4px 18px #0002;padding:8px 12px;display:flex;align-items:center;gap:8px}
+.timer-floating[hidden]{display:none}.timer-floating button{font:inherit;border:1px solid var(--line);background:var(--bg2);color:var(--ink);border-radius:9px;min-height:38px;padding:6px 10px}.timer-floating span{flex:1;min-width:0}
+</style>
 </head>
 <body>
 <div class="wrap">
@@ -649,6 +662,7 @@
     <button class="tab" data-page="dashboard"><span class="ticon">📖</span>阅读</button>
     <button class="tab" data-page="archive"><span class="ticon">📂</span>归档</button>
   </nav>
+  <div id="timerFloating" class="timer-floating" hidden><span id="timerFloatingLabel"></span><button type="button" id="timerFloatingToggle">暂停</button><button type="button" id="timerFloatingOpen">查看</button></div>
 
   <div class="foot">周末工作台 · v2.10.0 · 所有数据保存在本机，私密安全</div>
 </div>
@@ -874,7 +888,7 @@ function buildItem(w){
       stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg></span>
     <div class="ibody">
       <span class="cat ${w.g}">${catLabel}</span>
-      <span class="name">${w.name}<span class="ph-dot${needPhoto?' show':''}"></span></span>
+      <span class="name">${esc(w.name)}<span class="ph-dot${needPhoto?' show':''}"></span></span>
     </div>
     <div class="iright">
       <button type="button" class="photo-entry" aria-label="${photos[w.id]?.length?'查看照片，共 '+photos[w.id].length+' 张':'添加照片'}">${photos[w.id]?.length?`<img class="photo-thumb" src="${esc(photos[w.id][0])}" alt=""> ${photos[w.id].length}张`:'📷'}</button>
@@ -889,7 +903,7 @@ function buildItem(w){
     const inp=el.querySelector('input');const now=!inp.checked;
     inp.checked=now;done[w.id]=now;el.classList.toggle('done',now);
     const dot=el.querySelector('.ph-dot');if(dot)dot.classList.toggle('show',now&&!(photos[w.id]&&photos[w.id].length));
-    saveWishes();updateProgress();
+    saveWishes();renderWishes();
   });
   el.querySelector('.timer-ic').addEventListener('click',e=>{
     e.preventDefault();e.stopPropagation();linkTimer(w);
@@ -958,6 +972,8 @@ function openItemMore(w){
         }}]});
   };
 }
+const wishGroupOpen={};
+let completedWishesOpen=false;
 function renderWishes(){
   const area=$('#listArea');area.innerHTML='';
   if(wishes.length===0){
@@ -965,13 +981,21 @@ function renderWishes(){
     updateProgress();return;
   }
   Object.keys(GROUPS).forEach(g=>{
-    const items=wishes.filter(w=>w.g===g);if(!items.length)return;
-    const head=document.createElement('div');head.className='group';
-    const ghint = g==='free' ? '<span class="ghint">· 随心消遣项，不计入达成进度</span>' : '';
-    head.innerHTML=`<div class="group-head"><span class="gh">${g==='art'?'🎨':g==='body'?'🌿':'🎮'}</span><span class="gname">${GROUPS[g]}</span>${ghint}</div>`;
-    area.appendChild(head);
-    items.forEach(w=>area.appendChild(buildItem(w)));
+    const items=wishes.filter(w=>w.g===g&&!done[w.id]);if(!items.length)return;
+    const group=document.createElement('details');group.className='wish-group';
+    group.open=wishGroupOpen[g]!==false;
+    const summary=document.createElement('summary');
+    summary.textContent=GROUPS[g]+' · '+items.length+' 项'+(g==='free'?'（部分不计入进度）':'');
+    group.appendChild(summary);items.forEach(w=>group.appendChild(buildItem(w)));
+    group.ontoggle=()=>{wishGroupOpen[g]=group.open;};area.appendChild(group);
   });
+  const completed=wishes.filter(w=>done[w.id]);
+  if(completed.length){
+    const group=document.createElement('details');group.className='wish-completed';group.open=completedWishesOpen;
+    const summary=document.createElement('summary');summary.textContent='已完成 · '+completed.length+' 项';
+    group.appendChild(summary);completed.forEach(w=>group.appendChild(buildItem(w)));
+    group.ontoggle=()=>{completedWishesOpen=group.open;};area.appendChild(group);
+  }
   updateProgress();
 }
 function updateProgress(){
@@ -1814,10 +1838,10 @@ function addBookSession(bookId,mins,wishName){
   b.sessions=b.sessions||[];
   b.sessions.push({ts:Date.now(),mins,wishName:wishName||''});
   b.totalMins=(b.totalMins||0)+mins;
-  saveBooks();
+  saveBooks();renderReadStats();
 }
 
-let readFTime='all', readFStatus='all';
+let readFTime='all', readFStatus='reading', readStatsOpen=false;
 function findWishByBook(bookId){return wishes.find(x=>x.bookId===bookId);}
 function bookStatusBadge(st){
   if(st==='done')return ['done','✅ 已读完'];
@@ -1829,10 +1853,6 @@ function readingTimeLabel(b){
 }
 function cardHtmlFor(b){
   const st=bookStatusBadge(b.status);
-  const fin=b.status==='done'&&b.finishedAt?fmtDate(b.finishedAt).slice(0,10):'—';
-  const note=b.note
-    ? `<div class="rc-note" title="点击展开 / 收起">${esc(b.note)}</div>`
-    : `<div class="rc-note empty">还没有写感悟，记一点也好 🌱</div>`;
   return `<div class="rb-card" data-bid="${b.id}">
     <div class="rc-top">
       ${covers[b.id]?`<div style="flex:0 0 44px;height:60px;margin-right:10px;border-radius:6px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.12)"><img src="${covers[b.id]}" alt="" style="width:100%;height:100%;object-fit:cover;display:block"></div>`:''}
@@ -1842,26 +1862,48 @@ function cardHtmlFor(b){
       </div>
       <span class="rc-badge ${st[0]}">${st[1]}</span>
     </div>
-    <div class="rc-meta">
-      <span>${readingTimeLabel(b)}</span>
-      ${b.progress?'<span>进度 '+esc(b.progress)+'</span>':''}
-      <span>读完时间 <b>${fin}</b></span>
+    <div class="rc-meta"><span>进度 ${esc(b.progress||'尚未记录')}</span></div>
+    ${b.note?'<div class="rc-note">'+esc(b.note)+'</div>':''}
+    <div class="book-actions">
+      ${b.status!=='done'?'<button type="button" data-book-action="start">开始阅读</button>':''}
+      <button type="button" data-book-action="progress">更新进度</button>
+      <button type="button" data-book-action="detail">书籍详情</button>
     </div>
-    ${note}
   </div>`;
+}
+function quickBookProgress(bookId){
+  const b=findBook(bookId);if(!b)return;
+  showModal({title:'更新进度 · '+b.title,body:`<div class="book-detail-row-compact"><label for="quickProgress">阅读进度</label><input id="quickProgress" value="${esc(b.progress||'')}" placeholder="如：第 8 章 / 60%"></div><div class="book-detail-row-compact"><label for="quickNote">感悟</label><textarea id="quickNote" placeholder="写一句感悟">${esc(b.note||'')}</textarea></div>`,buttons:[
+    {label:'取消',onClick:hideModal},{label:'保存',kind:'main',onClick:()=>{
+      b.progress=$('#quickProgress').value.trim();b.note=$('#quickNote').value.trim();saveBooks();renderWishes();renderReadStats();hideModal();
+    }}
+  ]});
+}
+function addBookFromShelf(){
+  showModal({title:'添加书籍',body:'<div class="book-detail-row-compact"><label for="newShelfBook">书名</label><input id="newShelfBook" placeholder="输入书名"></div>',buttons:[
+    {label:'取消',onClick:hideModal},{label:'添加',kind:'main',onClick:()=>{
+      const title=$('#newShelfBook').value.trim();if(!title){$('#newShelfBook').focus();return;}
+      books.push({id:uid(),title,author:'',status:'reading',startedAt:Date.now(),finishedAt:0,progress:'',note:'',sessions:[],totalMins:0});
+      saveBooks();readFTime='all';readFStatus='reading';renderReadStats();hideModal();
+    }}
+  ]});
+}
+function startBookReading(bookId){
+  const book=findBook(bookId);if(!book)return;
+  confirmTimerSwitch(()=>{
+    setMode('focus');applyPreset(25);presetName='阅读 · '+book.title;timerBookId=book.id;saveTimer();start();
+  });
 }
 function renderReadStats(){
   const el=$('#readStats');if(!el)return;
   const now=new Date();const mk=monthKey(now);const y=now.getFullYear();
   const totalMins=books.reduce((a,b)=>a+(b.totalMins||0),0);
+  const monthMins=books.reduce((sum,b)=>sum+(b.sessions||[]).filter(s=>monthKey(new Date(s.ts))===mk).reduce((n,s)=>n+Number(s.mins||0),0),0);
+  const readingCount=books.filter(b=>b.status==='reading'||!b.status).length;
   const doneTotal=books.filter(b=>b.status==='done').length;
   const monthDone=books.filter(b=>b.status==='done'&&b.finishedAt&&monthKey(new Date(b.finishedAt))===mk).length;
   const yearDone=books.filter(b=>b.status==='done'&&b.finishedAt&&new Date(b.finishedAt).getFullYear()===y).length;
-  const head=`<div class="rb-head"><div class="rt">📖 阅读成长看板</div><div class="rs">记录每本书的收获与温度</div></div>`;
-  if(!books.length){
-    el.innerHTML=`<div class="read-section">${head}<div style="font-size:12.5px;color:var(--ink-soft);padding:10px 0">在心愿清单的看书事项里关联一本书，阅读时长会自动累积到这里 🌱</div></div>`;
-    return;
-  }
+  const head=`<div class="book-head"><div class="rb-head"><div class="rt">📖 我的书架</div></div><button type="button" class="book-add">＋ 添加书籍</button></div><div class="book-summary"><span>正在读 ${readingCount} 本</span><span>本月阅读 ${monthMins} 分钟</span></div>`;
   const inTime=b=>{
     if(readFTime==='all')return true;
     const sess=b.sessions||[];
@@ -1871,7 +1913,8 @@ function renderReadStats(){
   };
   const inStatus=b=>{
     if(readFStatus==='all')return true;
-    if(readFStatus==='reading')return b.status!=='done';
+    if(readFStatus==='reading')return b.status==='reading'||!b.status;
+    if(readFStatus==='paused')return b.status==='paused';
     if(readFStatus==='done')return b.status==='done';
     return true;
   };
@@ -1882,15 +1925,17 @@ function renderReadStats(){
     <div class="bs"><div class="bn">${monthDone}</div><div class="bl">本月读完</div></div>
     <div class="bs"><div class="bn">${yearDone}</div><div class="bl">本年读完</div></div>
   </div>`;
-  const seg=(cur,opts)=>`<div class="rb-seg" data-k="${cur}">${opts.map(o=>`<button data-v="${o.v}" class="${o.v===cur?'on':''}">${o.t}</button>`).join('')}</div>`;
+  const seg=(key,cur,opts)=>`<div class="rb-seg" data-k="${key}">${opts.map(o=>`<button data-v="${o.v}" class="${o.v===cur?'on':''}">${o.t}</button>`).join('')}</div>`;
   const filter=`<div class="rb-filter">
-    ${seg(readFTime,[{v:'month',t:'本月'},{v:'year',t:'本年'},{v:'all',t:'全部'}])}
-    ${seg(readFStatus,[{v:'all',t:'全部'},{v:'reading',t:'在读'},{v:'done',t:'已读完'}])}
+    ${seg('status',readFStatus,[{v:'reading',t:'在读'},{v:'done',t:'已读完'},{v:'paused',t:'暂停'},{v:'all',t:'全部'}])}
+    ${seg('time',readFTime,[{v:'month',t:'本月'},{v:'year',t:'本年'},{v:'all',t:'全部时间'}])}
   </div>`;
   const cards=list.length
     ? `<div class="rb-list">${list.map(cardHtmlFor).join('')}</div>`
-    : `<div style="font-size:12.5px;color:var(--ink-soft);padding:8px 0">该筛选下暂无书籍 📭</div>`;
-  el.innerHTML=`<div class="read-section">${head}${stats}${filter}${cards}</div>`;
+    : `<div style="font-size:12.5px;color:var(--ink-soft);padding:8px 0">${books.length?'该筛选下暂无书籍':'还没有书籍，点「添加书籍」开始记录。'}</div>`;
+  el.innerHTML=`<div class="read-section">${head}<details class="book-details" ${readStatsOpen?'open':''}><summary>阅读统计</summary>${stats}</details>${filter}${cards}</div>`;
+  el.querySelector('.book-add').onclick=addBookFromShelf;
+  el.querySelector('.book-details').ontoggle=e=>{readStatsOpen=e.currentTarget.open;};
   el.querySelectorAll('.rb-seg').forEach(segEl=>{
     segEl.querySelectorAll('button').forEach(btn=>{
       btn.onclick=()=>{
@@ -1902,9 +1947,12 @@ function renderReadStats(){
   });
   el.querySelectorAll('.rb-card').forEach(c=>{
     const bid=c.dataset.bid;if(!bid)return;
-    const top=c.querySelector('.rc-top');
-    top.style.cursor='pointer';
-    top.onclick=()=>openBookModal(bid, findWishByBook(bid));
+    c.querySelector('.rc-top').onclick=()=>openBookModal(bid, findWishByBook(bid));
+    c.querySelectorAll('[data-book-action]').forEach(button=>button.onclick=()=>{
+      if(button.dataset.bookAction==='start')startBookReading(bid);
+      if(button.dataset.bookAction==='progress')quickBookProgress(bid);
+      if(button.dataset.bookAction==='detail')openBookModal(bid,findWishByBook(bid));
+    });
   });
   el.querySelectorAll('.rc-note:not(.empty)').forEach(n=>{
     n.onclick=e=>{e.stopPropagation();n.classList.toggle('exp');};
@@ -2219,7 +2267,7 @@ function stopAmbient(){
 
 /* ---------- 计时器（与清单联动 + 断网保护 + 专注日志） ---------- */
 const DUR={focus:25*60,relax:5*60};
-let mode='focus',total=DUR[mode],left=total,timer=null,running=false,linkedId=null,presetName='';
+let mode='focus',total=DUR[mode],left=total,timer=null,running=false,linkedId=null,presetName='',timerBookId=null;
 let runStartTs=0,runStartLeft=0;
 const R=94,C=2*Math.PI*R;
 $('#prog').style.strokeDasharray=C;
@@ -2228,6 +2276,11 @@ function setRingColor(elapsed){
   $('#tg0').setAttribute('stop-color',a);$('#tg1').setAttribute('stop-color',b);
 }
 function render(){
+  const floating=$('#timerFloating');
+  floating.hidden=left<=0||(!running&&left===total);
+  const target=linkedId?wishes.find(w=>w.id===linkedId)?.name:presetName;
+  $('#timerFloatingLabel').textContent=(target|| (mode==='relax'?'放松小憩':'自由专注'))+' · '+String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0');
+  $('#timerFloatingToggle').textContent=running?'暂停':'继续';
   $('#endBtn').hidden = mode!=='focus'||left>=total||left<=0;
   const m=String(Math.floor(left/60)).padStart(2,'0');
   const s=String(left%60).padStart(2,'0');
@@ -2238,7 +2291,7 @@ function render(){
 function setState(t){$('#tState').textContent=t}
 function updateIdle(){$('#timerCard').classList.toggle('idle',!running);}
 updateIdle();
-function saveTimer(){store.set('timer',{mode,total,left,running,linkedId,presetName,
+function saveTimer(){store.set('timer',{mode,total,left,running,linkedId,presetName,timerBookId,
   runStartTs:running?runStartTs:0,runStartLeft:running?runStartLeft:0,
   endAt:running?Date.now()+left*1000:0});}
 function calcLeft(){if(!running||!runStartTs)return left;
@@ -2263,6 +2316,8 @@ function finishTimer(partial=false){
   const w=linkedId?wishes.find(x=>x.id===linkedId):null;
   logSession(mins, w?w.name:presetName, w?w.g:null);
   if(w&&w.bookId)addBookSession(w.bookId,mins,w.name);
+  else if(timerBookId)addBookSession(timerBookId,mins,presetName);
+  timerBookId=null;saveTimer();
   stopAmbient();
   if(w){
     timed[linkedId]=(timed[linkedId]||0)+mins;linkedId=null;
@@ -2281,8 +2336,8 @@ function finishTimer(partial=false){
   chime();
 }
 function tick(){left=calcLeft();if(left<=0){finishTimer();return;}render();}
-function start(){if(running)return;if(left<=0){left=total;linkedId=null;$('#timerCard').classList.remove('linked');render();}running=true;runStartTs=Date.now();runStartLeft=left;updateIdle();timer=setInterval(tick,1000);
-  $('#startBtn').textContent='暂停';setState('享受当下时光');saveTimer();}
+function start(){if(running)return;if(left<=0){left=total;linkedId=null;timerBookId=null;$('#timerCard').classList.remove('linked');}running=true;runStartTs=Date.now();runStartLeft=left;updateIdle();timer=setInterval(tick,1000);
+  $('#startBtn').textContent='暂停';setState('享受当下时光');render();saveTimer();}
 function stop(){if(running)left=calcLeft();running=false;runStartTs=0;clearInterval(timer);timer=null;updateIdle();
   $('#startBtn').textContent=left===total?'开始':'继续';
   if(left>0&&left<total)setState('短暂休息一下');render();saveTimer();}
@@ -2298,7 +2353,7 @@ function confirmTimerSwitch(action){
   ]});
 }
 function setMode(md){
-  mode=md;total=DUR[md];left=total;linkedId=null;presetName='';runStartTs=0;$('#timerCard').classList.remove('linked');
+  mode=md;total=DUR[md];left=total;linkedId=null;presetName='';timerBookId=null;runStartTs=0;$('#timerCard').classList.remove('linked');
   running=false;clearInterval(timer);timer=null;updateIdle();
   $$('.mode-btn').forEach(b=>b.classList.toggle('active',b.dataset.mode===md));
   setState(md==='focus'?'准备好了吗':'放松一下 · 深呼吸');render();saveTimer();
@@ -2307,6 +2362,7 @@ $$('.mode-btn').forEach(b=>b.onclick=()=>confirmTimerSwitch(()=>setMode(b.datase
 function linkTimer(w){confirmTimerSwitch(()=>startLinkedTimer(w));}
 function startLinkedTimer(w){
   running=false;clearInterval(timer);timer=null;runStartTs=0;
+  timerBookId=null;
   total=(w.min>0?w.min:25)*60;left=total;linkedId=w.id;mode='focus';
   $$('.mode-btn').forEach(b=>b.classList.toggle('active',b.dataset.mode==='focus'));
   $('#timerCard').classList.add('linked');
@@ -2330,10 +2386,12 @@ function chime(){
   }catch(e){}
 }
 $('#startBtn').onclick=()=>running?stop():start();
+$('#timerFloatingToggle').onclick=()=>running?stop():start();
+$('#timerFloatingOpen').onclick=()=>{$('.tab[data-page="checkin"]').click();$('#timerCard').scrollIntoView({behavior:'smooth',block:'center'});};
 $('#endBtn').onclick=()=>{if(running)stop();finishTimer(true);};
 $('#resetBtn').onclick=()=>confirmTimerSwitch(()=>{
   running=false;clearInterval(timer);timer=null;runStartTs=0;
-  left=total;linkedId=null;$('#timerCard').classList.remove('linked');
+  left=total;linkedId=null;timerBookId=null;$('#timerCard').classList.remove('linked');
   updateIdle();setState(mode==='focus'?'准备好了吗':'放松一下 · 深呼吸');
   render();$('#startBtn').textContent='开始';saveTimer();});
 
@@ -2365,7 +2423,7 @@ renderPresets();
 (function restoreTimer(){
   const t=store.get('timer',null);if(!t){$('#stFocus').textContent=weekFocusMin();render();return;}
   mode=t.mode||'focus';total=t.total||DUR[mode];left=(t.left!=null?t.left:total);
-  linkedId=t.linkedId||null;presetName=t.presetName||'';running=false;runStartTs=0;
+  linkedId=t.linkedId||null;presetName=t.presetName||'';timerBookId=t.timerBookId||null;running=false;runStartTs=0;
   $$('.mode-btn').forEach(b=>b.classList.toggle('active',b.dataset.mode===mode));
   if(linkedId)$('#timerCard').classList.add('linked');
   if(t.running){
