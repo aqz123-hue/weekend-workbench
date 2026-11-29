@@ -973,7 +973,7 @@ function buildItem(w){
   const activityPictures=activity.flatMap(s=>s.photos||activityPhotos[s.id]||[]);
   const projectPictures=photos[w.id]||[];
   const photoCount=projectPictures.length+activityPictures.length;
-  const previewPictures=projectPictures.map(url=>({url,date:'本周相册'})).concat(activity.slice().reverse().flatMap(s=>picturesFor(s).map((url,index)=>({url,date:localDateValue(new Date(s.ts)).slice(5),id:s.id,index})))).slice(0,3);
+  const previewPictures=projectPictures.map(url=>({url,date:null})).concat(activity.slice().reverse().flatMap(s=>picturesFor(s).map((url,index)=>({url,date:localDateValue(new Date(s.ts)).slice(5),id:s.id,index})))).slice(0,3);
   el.classList.toggle('has-photos',photoCount>0);
   const dispTime = activity.length ? activity.length+'次 · '+minutes+'min' : time;
   const needPhoto = done[w.id] && !photoCount;
@@ -990,7 +990,7 @@ function buildItem(w){
           ${w.count===false?'<span class="ncmini">不计入</span>':''}
         </div>
       </div>
-      <div class="wish-media"><button type="button" class="photo-entry${photoCount?'':' empty-photo'}" aria-label="${photoCount?'查看本周照片，共 '+photoCount+' 张':'添加照片'}">${previewPictures.length?previewPictures.map((p,i)=>`<span class="photo-pair"><img class="photo-thumb" ${p.id?`data-preview-session="${esc(p.id)}" data-preview-index="${p.index}"`:''} loading="lazy" src="${esc(p.url)}" alt="${esc(w.name)} 照片 ${i+1}"><small>${esc(p.date)}</small></span>`).join('')+'<span class="photo-count">'+photoCount+'张</span>':'<span>📷 添加照片</span>'}</button><button class="wish-photo-add" type="button" aria-label="为 ${esc(w.name)} 添加照片">＋ 照片</button></div>
+      <div class="wish-media"><button type="button" class="photo-entry${photoCount?'':' empty-photo'}" aria-label="${photoCount?'查看本周照片，共 '+photoCount+' 张':'添加照片'}">${previewPictures.length?previewPictures.map((p,i)=>`<span class="photo-pair"><img class="photo-thumb" ${p.id?`data-preview-session="${esc(p.id)}" data-preview-index="${p.index}"`:''} loading="lazy" src="${esc(p.url)}" alt="${esc(w.name)} 照片 ${i+1}">${p.date?`<small>${esc(p.date)}</small>`:''}</span>`).join('')+'<span class="photo-count">'+photoCount+'张</span>':'<span>📷 添加照片</span>'}</button><button class="wish-photo-add" type="button" aria-label="为 ${esc(w.name)} 添加照片">＋ 照片</button></div>
     </div>`;
   el.querySelector('.check').addEventListener('click',e=>{
     e.preventDefault();e.stopPropagation();
