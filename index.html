@@ -527,7 +527,7 @@ button:focus-visible,summary:focus-visible{outline:2px solid #8470ae;outline-off
 .timer-card .card-title .hint{font-size:calc(14px * var(--text-scale))}
 .optional-section{width:100%}
 .optional-section>summary{font-size:calc(16px * var(--text-scale));cursor:pointer;min-height:44px;padding:5px 0}
-.optional-section>.card-title,.optional-section .refl-head{display:none}
+details.optional-section>.card-title,details.optional-section .refl-head{display:none}
 .optional-section[open]>.mood-row{margin-top:12px}
 #blessDetails{margin:8px 0 14px}
 .backup-status{font-size:calc(13px * var(--text-scale));color:var(--ink-soft);text-align:center;margin:8px 0}
@@ -553,6 +553,15 @@ body.has-tabs{padding-bottom:calc(110px + env(safe-area-inset-bottom,0px))}
 #dataManagement .archive-bar button{min-height:44px;font-size:calc(14px * var(--text-scale,1));padding:8px 6px;line-height:1.5}
 #dataManagement .backup-status{text-align:left;line-height:1.6}
 @media(max-width:560px){.journal-head .journal-date{width:100%}.journal-head #reflectionPicker{flex:1;min-width:0}.journal-head #reflectionToday{flex-shrink:0}}
+
+.journal-card .journal-head{margin:0 0 12px;gap:10px;align-items:center}
+.journal-card #journalTitle{margin:0;font-size:calc(16px * var(--text-scale,1));font-weight:500;white-space:nowrap}
+.journal-card .journal-date{width:auto;margin-left:auto;flex-wrap:nowrap;gap:6px}
+.journal-card .journal-date label{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+.journal-card #reflectionPicker{width:146px;max-width:100%;min-width:0;flex:0 1 146px;font-size:calc(14px * var(--text-scale,1));padding:8px;border-radius:10px}
+.journal-card #reflectionToday{min-height:40px;padding:6px 12px;border-radius:999px}
+.journal-card #dailyReflect{display:block;margin-top:0;min-height:140px;line-height:1.8}
+@media(max-width:360px){.journal-card .journal-date{margin-left:0}.journal-card .journal-head{row-gap:10px}}
 </style>
 </head>
 <body>
@@ -691,14 +700,16 @@ body.has-tabs{padding-bottom:calc(110px + env(safe-area-inset-bottom,0px))}
       <div class="bless"><div class="num">2</div><textarea data-b="1" placeholder="读完一章节书籍…"></textarea></div>
       <div class="bless"><div class="num">3</div><textarea data-b="2" placeholder="慢悠悠散了个步…"></textarea></div>
       </section>
-      <div class="journal-head">
-        <div class="refl-title">💭 每日感悟</div>
-        <div class="journal-date"><label for="reflectionPicker">日期</label><input type="date" id="reflectionPicker"><button type="button" id="reflectionToday">今天</button></div>
-      </div>
-      <textarea id="dailyReflect" placeholder="今天跟朋友聊了一本好书、听到一期有启发的播客…记录下来，以后回头看会很珍贵 🌱" style="width:100%;min-height:80px;font-family:inherit;font-size:calc(16px * var(--text-scale,1));padding:10px 11px;border:1px solid var(--line);border-radius:10px;background:var(--bg2);color:var(--ink);resize:vertical;line-height:1.8;transition:.2s"></textarea>
 
     </section>
   </div>
+  <section class="card journal-card" aria-labelledby="journalTitle">
+      <div class="journal-head">
+        <h2 class="refl-title" id="journalTitle">💭 每日感悟</h2>
+        <div class="journal-date"><label for="reflectionPicker">日期</label><input type="date" id="reflectionPicker"><button type="button" id="reflectionToday">今天</button></div>
+      </div>
+      <textarea id="dailyReflect" placeholder="记下今天的一个想法、一点感受…" style="width:100%;min-height:140px;font-family:inherit;font-size:calc(16px * var(--text-scale,1));padding:10px 11px;border:1px solid var(--line);border-radius:10px;background:var(--bg2);color:var(--ink);resize:vertical;line-height:1.8;transition:.2s"></textarea>
+  </section>
 </div><!-- end page-checkin -->
 
   <!-- ===== 页2：阅读成长 ===== -->
