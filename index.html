@@ -516,7 +516,6 @@
         <div class="seg" id="cSeg">
           <button data-g="art" class="on">文艺休闲</button>
           <button data-g="body">身心运动</button>
-          <button data-g="free">自由娱乐</button>
         </div>
         <div class="seg" id="cCount" style="margin-top:2px">
           <button data-c="1" class="on">纳入本周进度</button>
@@ -860,7 +859,6 @@ if(!wishes) wishes=[
   {id:uid(),g:'art',name:'观影',min:120},
   {id:uid(),g:'body',name:'户外运动',min:45},
   {id:uid(),g:'body',name:'瑜伽',min:60},
-  {id:uid(),g:'free',name:'游戏',min:0,count:false},
 ];
 let done = store.get('done',{});
 let timed = store.get('timed',{});
@@ -989,23 +987,23 @@ function openItemMore(w){
 const wishGroupOpen={};
 function renderWishes(){
   const area=$('#listArea');area.innerHTML='';
-  if(wishes.length===0){
+  if(!wishes.some(w=>w.g!=='free')){
     area.innerHTML='<div class="empty">还没有计划？<br>慢慢想，把喜欢的小事 <b>加入清单</b> 吧 🌿</div>';
     updateProgress();return;
   }
   Object.keys(GROUPS).forEach(g=>{
-    const items=wishes.filter(w=>w.g===g);if(!items.length)return;
+    const items=wishes.filter(w=>w.g===g&&g!=='free');if(!items.length)return;
     const group=document.createElement('details');group.className='wish-group';
     group.open=wishGroupOpen[g]!==false;
     const summary=document.createElement('summary');
-    summary.textContent=GROUPS[g]+' · '+items.length+' 项'+(g==='free'?'（部分不计入进度）':'');
+    summary.textContent=GROUPS[g]+' · '+items.length+' 项';
     group.appendChild(summary);items.forEach(w=>group.appendChild(buildItem(w)));
     group.ontoggle=()=>{wishGroupOpen[g]=group.open;};area.appendChild(group);
   });
   updateProgress();
 }
 function updateProgress(){
-  const counted=wishes.filter(w=>w.count!==false);
+  const counted=wishes.filter(w=>w.count!==false&&w.g!=='free');
   const total=counted.length;
   const c=counted.filter(w=>done[w.id]).length;
   const p=total?Math.round(c/total*100):0;
@@ -2699,7 +2697,7 @@ async function checkNewWeek() {
 (function(){
   const d=new Date().getDay();
   if((d===0||d===1) && !sessionStorage.getItem('wb_roll')){
-    const undone=wishes.filter(w=>!done[w.id] && !w.repeat && w.count!==false);
+    const undone=wishes.filter(w=>w.g!=='free' && !done[w.id] && !w.repeat && w.count!==false);
     if(undone.length){
       sessionStorage.setItem('wb_roll','1');
       const selectedIds=new Set();
