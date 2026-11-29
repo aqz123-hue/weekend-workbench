@@ -1047,7 +1047,11 @@ function openItemMore(w){
   const body=`<div style="display:flex;flex-direction:column;gap:9px">
     <div style="font-size:calc(12px * var(--text-scale,1));color:var(--ink-soft)">名称</div>
     <input id="moreName" value="${esc(w.name)}" style="font-family:inherit;font-size:calc(16px * var(--text-scale,1));padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg2);color:var(--ink)">
-    <button class="more-act" id="moreSave">💾 保存名称</button>
+    <label for="moreGroup" style="font-size:calc(13px * var(--text-scale,1));color:var(--ink-soft)">分类</label>
+    <select id="moreGroup" style="font:inherit;min-height:44px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg2);color:var(--ink)">
+      <option value="art">文艺休闲</option><option value="body">身心运动</option>
+    </select>
+    <button class="more-act" id="moreSave">保存修改</button>
     <div style="height:1px;background:var(--line);margin:5px 0"></div>
     <button class="more-act" id="moreRep">${w.repeat?'🔁 取消每周重复':'🔁 设为每周重复'}</button>
     ${bookBtn}
@@ -1057,7 +1061,17 @@ function openItemMore(w){
     <button class="more-act danger" id="moreDel">🗑 删除此事</button>
   </div>`;
   showModal({title:'更多操作 · '+w.name,body,buttons:[{label:'完成',onClick:hideModal}]});
-  $('#moreSave').onclick=()=>{const v=$('#moreName').value.trim();if(v){w.name=v;saveWishes();renderWishes();}hideModal();};
+  $('#moreGroup').value=w.g;
+  $('#moreSave').onclick=async()=>{
+    const name=$('#moreName').value.trim(),g=$('#moreGroup').value;
+    if(!name){$('#moreName').focus();return;}
+    try{
+      const updated=wishes.map(x=>x.id===w.id?{...x,name,g}:x);
+      const sessions=store.get('sessions',[]).map(x=>x.wishId===w.id?{...x,g}:x);
+      await commitData({wishes:updated,sessions});
+      wishes=updated;hideModal();refreshCurrentView();
+    }catch(error){alert('修改未保存，请重试。');}
+  };
   $('#moreRep').onclick=()=>{w.repeat=!w.repeat;if(w.repeat)w.weekKey=weekKey(new Date());else delete w.weekKey;saveWishes();renderWishes();hideModal();};
   const $mb=$('#moreBook');if($mb)$mb.onclick=()=>{if(isReadingWish(w))openBookModal(w.bookId,w);else openBookPicker(w);};
   $('#recordOnce').onclick=()=>openActivityRecord(w);
@@ -1144,6 +1158,15 @@ async function commitData(values,extra={}){
     for(const [key,value] of previous){if(value===null)localStorage.removeItem(key);else localStorage.setItem(key,value);}
     throw error;
   }finally{document.body.inert=wasInert;}
+}
+async function repairMorningCategory(){
+  if(store.get('morningCategoryFixed',false))return;
+  const ids=new Set(wishes.filter(w=>w.name.trim()==='晨练'&&w.g!=='body').map(w=>w.id));
+  if(!ids.size){await commitData({morningCategoryFixed:true});return;}
+  const updated=wishes.map(w=>ids.has(w.id)?{...w,g:'body'}:w);
+  const sessions=store.get('sessions',[]).map(s=>ids.has(s.wishId)?{...s,g:'body'}:s);
+  await commitData({wishes:updated,sessions,morningCategoryFixed:true});
+  wishes=updated;
 }
 async function migrateRecords(){
   if(store.get('recordSchema',0)>=3){if(localStorage.getItem('wb_wishes')===null)await commitData({wishes});return;}
@@ -2823,6 +2846,7 @@ $('#fontBtn').onclick=()=>{
 };
 await dataReady;
 await migrateRecords();
+await repairMorningCategory();
 await restoreTimer();
 refreshArcSel();refreshWeekArcSel();renderWishes();renderDash();
 $('#arcBtn').disabled=$('#weekArcBtn').disabled=false;
