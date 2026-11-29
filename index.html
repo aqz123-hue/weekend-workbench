@@ -468,6 +468,18 @@
 .timer-floating{position:fixed;bottom:74px;left:12px;right:12px;z-index:35;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;box-shadow:0 4px 18px #0002;padding:8px 12px;display:flex;align-items:center;gap:8px}
 .timer-floating[hidden]{display:none}.timer-floating button{font:inherit;border:1px solid var(--line);background:var(--bg2);color:var(--ink);border-radius:9px;min-height:38px;padding:6px 10px}.timer-floating span{flex:1;min-width:0}
 </style>
+<style>
+.item{display:grid;grid-template-columns:22px minmax(0,1fr) 44px auto;align-items:center;column-gap:8px;row-gap:3px}
+.item .check{grid-column:1;grid-row:1;margin:0}
+.item .ibody{grid-column:2;grid-row:1;min-width:0}
+.item .name{overflow-wrap:anywhere}
+.item .iright{display:contents}
+.item .timer-ic{grid-column:3;grid-row:1}
+.item .time{grid-column:4;grid-row:1;white-space:nowrap}
+.item .photo-entry{grid-column:2 / -1;grid-row:2;justify-self:start;min-height:36px;padding:0}
+.item:not(.has-photos) .photo-entry{display:none}
+@media(max-width:560px){.item{display:grid}.item .iright{display:contents}}
+</style>
 </head>
 <body>
 <div class="wrap">
@@ -885,6 +897,7 @@ function buildItem(w){
   const projectPictures=photos[w.id]||[];
   const photoCount=projectPictures.length+activityPictures.length;
   const previewPictures=projectPictures.concat(activityPictures).slice(0,3);
+  el.classList.toggle('has-photos',photoCount>0);
   const dispTime = activity.length ? activity.length+'次 · '+minutes+'min' : time;
   const catLabel = w.g==='art'?'慢节奏':w.g==='body'?'养能量':'随心';
   const needPhoto = done[w.id] && !photoCount;
