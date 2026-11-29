@@ -503,7 +503,17 @@
 .item .time{white-space:nowrap}
 .item .photo-entry{align-self:flex-start;min-height:36px;padding:0}
 .item:not(.has-photos) .photo-entry{display:none}
-@media(max-width:560px){.item{display:flex;padding:10px 11px;margin-bottom:7px}.item .timer-ic{width:36px;height:36px}}
+@media(max-width:560px){
+  .item{display:flex;padding:10px 11px;margin-bottom:7px}.item .timer-ic{width:36px;height:36px}
+  /* 顶部三个状态控件保持单行，避免字体按钮单独换行造成空白。 */
+  .header{padding:15px;gap:12px}
+  .h-right{width:100%;flex-wrap:nowrap;gap:7px}
+  .h-right .pill{min-width:0;flex:1;padding:7px 8px}
+  #cdPill{flex:1.25}
+  .h-right .pill .big{max-width:100%;overflow:hidden;text-overflow:ellipsis;font-size:14px}
+  .h-right .pill .sub{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+  .h-right .theme-btn{width:42px;height:42px;min-width:42px;padding:0;flex:0 0 42px}
+}
 </style>
 </head>
 <body>
