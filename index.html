@@ -572,9 +572,9 @@ body.has-tabs{padding-bottom:calc(110px + env(safe-area-inset-bottom,0px))}
   </header>
 
   <div class="grid">
-    <!-- ===== 周末心愿清单 ===== -->
+    <!-- ===== 心愿清单 ===== -->
     <section class="card">
-      <div class="card-title"><span class="ic">📌</span><h2 id="wishTitle">周末心愿清单</h2>
+      <div class="card-title"><span class="ic">📌</span><h2 id="wishTitle">心愿清单</h2>
         <span class="hint">想体验的小事，不是任务</span>
         <button class="add-btn" id="addBtn">＋ 添加小事</button></div>
 
@@ -1227,7 +1227,7 @@ function dayIndex(d){return Math.floor((d-new Date(d.getFullYear(),0,0))/864e5)}
   $('#cdSub').textContent=t.sub;
   $('#cdPill').className='pill count';
   $('#slogan').textContent=isWeekend?'不赶进度，只取悦自己':'工作日，也留一点给自己';
-  $('#wishTitle').textContent=isWeekend?'周末心愿清单':'心愿清单';
+  $('#wishTitle').textContent='心愿清单';
   $('#reviewTitle').textContent=isWeekend?'周末回顾 · 小确幸':'今日回顾 · 小确幸';
 })();
 
