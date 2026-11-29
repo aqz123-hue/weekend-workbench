@@ -320,7 +320,7 @@
   .m-mini.on{background:linear-gradient(135deg,var(--grad-a),var(--grad-b));color:#fff;border-color:transparent}
 
   /* ---------- 拍照记录 ---------- */
-  .photo-entry{font:inherit;font-size:12px;display:inline-flex;align-items:center;gap:3px;min-height:34px;background:transparent;border:0;color:inherit;cursor:pointer}
+  .photo-entry{font:inherit;font-size:12px;display:inline-flex;align-items:center;gap:3px;min-height:44px;min-width:44px;background:transparent;border:0;color:inherit;cursor:pointer}
   .archive-photos{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
   .archive-photos img{width:56px;height:56px;border-radius:9px;object-fit:cover;cursor:pointer}
   #pvWrap .pv-bar{flex-wrap:wrap;justify-content:center}
@@ -588,12 +588,13 @@
       <div class="bless"><div class="num">3</div><textarea data-b="2" placeholder="慢悠悠散了个步…"></textarea></div>
       <div class="refl-head" style="margin-top:14px">
         <div class="refl-title">💭 每日感悟</div>
-        <div class="refl-sub">读书、播客、聊天的火花</div>
+      <div class="refl-sub" id="reflectionDate"></div>
       </div>
+      <label>查看日期 <input type="date" id="reflectionPicker"></label>
       <textarea id="dailyReflect" placeholder="今天跟朋友聊了一本好书、听到一期有启发的播客…记录下来，以后回头看会很珍贵 🌱" style="width:100%;min-height:80px;font-family:inherit;font-size:16px;padding:10px 11px;border:1px solid var(--line);border-radius:10px;background:var(--bg2);color:var(--ink);resize:vertical;line-height:1.8;transition:.2s"></textarea>
       <div class="archive-bar" style="justify-content:center;margin-top:8px">
-        <button id="expBtn">📄 导出</button>
-        <button id="bkBtn">💾 完整备份</button>
+        <button id="expBtn" title="导出可浏览的回顾页面">📄 导出回顾</button>
+        <button id="bkBtn" title="保存可恢复的数据文件">💾 完整备份</button>
         <button id="rsBtn">♻️ 恢复</button>
         <input type="file" id="rsFile" accept="application/json,.json,text/html,.html,.htm" style="display:none">
       </div>
@@ -673,6 +674,8 @@
 </div>
 
 <script>
+document.body.inert=true;
+(async function initializeWorkbench(){
 /* ═══════════════════════════════════════════════════════════════
    存储层：localStorage 主存储 + IndexedDB 镜像备份
 
@@ -684,6 +687,24 @@
 const _idb = (() => {
   const DB = 'WWB', ST = 'kv';
   let p = null;
+  let pending=Promise.resolve();
+  function enqueue(data){
+    const operation=pending.then(async()=>{
+      const db=await open();
+      return new Promise((resolve,reject)=>{
+        const tx=db.transaction(ST,'readwrite');
+        tx.oncomplete=()=>{
+          try{localStorage.setItem('wb_changeNotice',JSON.stringify(Date.now()+'-'+Math.random()));}catch(e){}
+          resolve();
+        };
+        tx.onabort=()=>reject(tx.error||Error('保存失败'));
+        tx.onerror=()=>{};
+        for(const [key,raw] of Object.entries(data))tx.objectStore(ST).put(raw,key);
+      });
+    });
+    pending=operation.catch(()=>{});
+    return operation;
+  }
   function open() {
     if (!p) p = new Promise((ok, no) => {
       const r = indexedDB.open(DB, 1);
@@ -709,11 +730,9 @@ const _idb = (() => {
       }
     },
     set(k, v) {
-      open().then(db => {
-        try { const t = db.transaction(ST, 'readwrite');
-          t.objectStore(ST).put(JSON.stringify(v), 'wb_' + k);
-        } catch (e) {}
-      }).catch(() => {});
+      return enqueue({['wb_'+k]:JSON.stringify(v)}).catch(()=>{
+        alert('数据库保存失败，请先不要关闭页面。请检查手机空间，并尽快保存完整备份。');
+      });
     },
     async exportAll() {
       try {
@@ -731,6 +750,7 @@ const _idb = (() => {
       } catch (e) { return { keys: [], vals: [] }; }
     },
     async readBackup() {
+      await pending;
       const db = await open();
       return new Promise((resolve, reject) => {
         const tx = db.transaction(ST, 'readonly');
@@ -742,13 +762,7 @@ const _idb = (() => {
       });
     },
     async writeBackup(data) {
-      const db = await open();
-      return new Promise((resolve, reject) => {
-        const tx = db.transaction(ST, 'readwrite');
-        tx.oncomplete = resolve;
-        tx.onabort = () => reject(tx.error || Error('恢复失败'));
-        for (const [key, raw] of Object.entries(data)) tx.objectStore(ST).put(raw, key);
-      });
+      return enqueue(data);
     },
     /** 删除一项 */
     del(k) {
@@ -763,11 +777,21 @@ const _idb = (() => {
 
 const $ = s=>document.querySelector(s);
 const $$ = s=>document.querySelectorAll(s);
+window.addEventListener('storage',event=>{
+  if(!event.key?.startsWith('wb_')||document.getElementById('otherTabNotice'))return;
+  const notice=document.createElement('div');
+  notice.id='otherTabNotice';
+  notice.style.cssText='position:fixed;inset:0;z-index:9999;background:#fff;padding:30px;font:18px sans-serif;color:#333';
+  notice.textContent='工作台已在另一个页面更新。为保护最新记录，请回到另一个页面继续使用，或关闭其他页面后重新打开这里。';
+  document.body.appendChild(notice);
+});
 const store = {
   get(k,d){try{const v=localStorage.getItem('wb_'+k);return v?JSON.parse(v):d}catch(e){return d}},
   set(k,v){
-    _idb.set(k,v);  // 先写 IndexedDB（异步、配额大，作为可靠镜像）
-    try{ localStorage.setItem('wb_'+k,JSON.stringify(v)); }catch(e){ /* 配额满时静默，数据已入 IDB */ }
+    const raw=JSON.stringify(v);
+    try{localStorage.setItem('wb_'+k,raw);}
+    catch(e){alert('保存失败，手机本地存储空间可能不足。请先备份并检查空间。');throw e;}
+    _idb.set(k,JSON.parse(raw));
   },
   // 恢复专用：写入原始 JSON 字符串，并同步镜像到 IndexedDB（避免双层存储失步 → 数据回退）
   setRaw(k,raw){
@@ -806,27 +830,14 @@ document.body.classList.add('has-tabs');
    localStorage 丢失但 IndexedDB 有数据，自动恢复。 */
 
 /* ── iOS 数据恢复：localStorage 被清除时从 IndexedDB 自动恢复 ── */
-(function restoreFromIDB() {
+await (async function restoreFromIDB() {
   // 使用专用的初始化标记检测（而非业务数据 wb_wishes，避免无心愿时误判丢失）
   if (localStorage.getItem('wb_initialized')) return;
-  _idb.get('initialized').then(v => {
-    if (v === null) {
-      // 首次使用，标记已初始化
-      localStorage.setItem('wb_initialized', '1');
-      _idb.set('initialized', '1');
-      return;
-    }
-    // localStorage 丢失但 IndexedDB 还有数据 → 自动恢复
-    _idb.exportAll().then(({ keys, vals }) => {
-      if (!keys.length) { localStorage.setItem('wb_initialized','1'); return; }
-      keys.forEach((k, i) => { try { if (!isArchiveStorage(k)) localStorage.setItem(k, vals[i]); } catch (e) {} });
-      // 恢复后立即标记已初始化，避免下次启动重复恢复（死循环）
-      localStorage.setItem('wb_initialized', '1');
-      // 使用带时间戳的 URL 强制绕过缓存重新加载
-      const busted = location.href.split('?')[0] + '?v=' + Date.now();
-      location.replace(busted);
-    });
-  });
+  const data=await _idb.readBackup();
+  for(const [key,raw] of Object.entries(data)){
+    if(key.startsWith('wb_')&&!isArchiveStorage(key)&&localStorage.getItem(key)===null) localStorage.setItem(key,raw);
+  }
+  localStorage.setItem('wb_initialized','1');
 })();
 
 const uid=()=>'w'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -878,7 +889,9 @@ function buildItem(w){
   el.className='item'+(done[w.id]?' done':'');
   el.draggable=true;el.dataset.id=w.id;
   const time = w.min>0?`${w.min}min`:'自由';
-  const dispTime = timed[w.id] ? timed[w.id]+'min' : time;
+  const activity=store.get('sessions',[]).filter(s=>s.name===w.name&&weekKey(new Date(s.ts))===weekKey(new Date()));
+  const minutes=activity.reduce((sum,s)=>sum+Number(s.mins||0),0);
+  const dispTime = activity.length ? activity.length+'次 · '+minutes+'min' : time;
   const catLabel = w.g==='art'?'慢节奏':w.g==='body'?'养能量':'随心';
   const needPhoto = done[w.id] && !(photos[w.id]&&photos[w.id].length);
   el.innerHTML=`<input type="checkbox" ${done[w.id]?'checked':''}>
@@ -939,6 +952,7 @@ function openItemMore(w){
     <button class="more-act" id="moreRep">${w.repeat?'🔁 取消每周重复':'🔁 设为每周重复'}</button>
     ${bookBtn}
     <button class="more-act" id="recordOnce">✍️ 记一次</button>
+    <button class="more-act" id="recordHistory">📅 查看活动记录</button>
     <button class="more-act" id="morePhoto">📷 添加照片（可多选）</button>
     ${hasPhoto?'<button class="more-act" id="moreView">🖼 查看记录</button>':''}
     <button class="more-act danger" id="moreDel">🗑 删除此事</button>
@@ -948,6 +962,7 @@ function openItemMore(w){
   $('#moreRep').onclick=()=>{w.repeat=!w.repeat;if(w.repeat)w.weekKey=weekKey(new Date());else delete w.weekKey;saveWishes();renderWishes();hideModal();};
   const $mb=$('#moreBook');if($mb)$mb.onclick=()=>{if(isReadingWish(w))openBookModal(w.bookId,w);else openBookPicker(w);};
   $('#recordOnce').onclick=()=>openActivityRecord(w);
+  $('#recordHistory').onclick=()=>showActivityHistory(w);
   $('#morePhoto').onclick=()=>{hideModal();pickPhotos(w.id);};
   if(hasPhoto)$('#moreView').onclick=()=>{openGallery(w.id);hideModal();};
   $('#moreDel').onclick=()=>{
@@ -999,13 +1014,31 @@ async function loadArchiveData(key){
   const saved = await _idb.get(key,true);
   const legacy = store.get(key,null);
   if(!legacy) return saved || {};
-  await _idb.writeBackup({['wb_'+key]:JSON.stringify(legacy)});
+  let merged=legacy;
+  if(saved && typeof saved==='object' && !Array.isArray(saved)){
+    merged={...legacy,...saved};
+    if(key==='archive'||key==='weekArchive'){
+      for(const period of Object.keys(legacy)){
+        if(saved[period] && Number(legacy[period]?.at||0)>Number(saved[period]?.at||0))merged[period]=legacy[period];
+      }
+    }
+    if(key==='photos'){
+      for(const id of Object.keys(legacy)){
+        if(Array.isArray(legacy[id])&&Array.isArray(saved[id]))merged[id]=[...new Set([...legacy[id],...saved[id]])];
+      }
+    }
+  }
+  const records={['wb_'+key]:JSON.stringify(merged)};
+  if(saved && JSON.stringify(saved)!==JSON.stringify(legacy)){
+    records['wb_previousLocal_'+key]=JSON.stringify(legacy);
+  }
+  await _idb.writeBackup(records);
   localStorage.removeItem('wb_'+key);
-  return legacy;
+  return merged;
 }
 $('#arcBtn').disabled = $('#weekArcBtn').disabled = true;
-Promise.all(['photos','covers','archive','weekArchive'].map(loadArchiveData)).then(([p,c,a,w])=>{
-  photos=p;covers=c;archive=a;weekArchive=w;
+Promise.all(['photos','covers','archive','weekArchive','activityPhotos'].map(loadArchiveData)).then(([p,c,a,w,ap])=>{
+  photos=p;covers=c;archive=a;weekArchive=w;activityPhotos=ap;
   renderWishes();
   renderDash();
   refreshArcSel();
@@ -1099,14 +1132,23 @@ $$('.bless textarea').forEach(t=>{t.value=bless[+t.dataset.b]||'';
 let reflection=store.get('reflection','');
 const $dr=$('#dailyReflect');
 if($dr){
-  const dateKey=localDateValue(), journal=store.get('dailyReflections',{});
+  let dateKey=localDateValue();
+  const journal=store.get('dailyReflections',{});
+  $('#reflectionDate').textContent=dateKey+' 的感悟';
+  $('#reflectionPicker').value=dateKey;
   $dr.value=journal[dateKey]||'';
   if(reflection && !Object.keys(journal).length){
     store.set('legacyReflection',reflection);
   }
   const legacy=store.get('legacyReflection','');
   if(legacy){$dr.insertAdjacentHTML('beforebegin','<p id="legacyReflection"></p>');$('#legacyReflection').textContent='此前的感悟（日期未记录）：'+legacy;}
-  $dr.oninput=()=>{const today=localDateValue();journal[today]=$dr.value;reflection=$dr.value;store.set('dailyReflections',journal);store.set('reflection',reflection);};
+  $dr.oninput=()=>{journal[dateKey]=$dr.value;reflection=$dr.value;store.set('dailyReflections',journal);store.set('reflection',reflection);};
+  $('#reflectionPicker').onchange=()=>{dateKey=$('#reflectionPicker').value||localDateValue();$dr.value=journal[dateKey]||'';$('#reflectionDate').textContent=dateKey+' 的感悟';};
+  let lastSystemDate=localDateValue();
+  const syncDate=()=>{const today=localDateValue();if(lastSystemDate!==today){if(dateKey===lastSystemDate){dateKey=today;$dr.value=journal[today]||'';$('#reflectionDate').textContent=today+' 的感悟';$('#reflectionPicker').value=today;}lastSystemDate=today;}};
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncDate();});
+  window.addEventListener('focus',syncDate);
+  $dr.addEventListener('focus',syncDate);
 }
 
 /* ---------- 月度归档 ---------- */
@@ -1148,6 +1190,15 @@ function refreshArcSel(){
   updateArchiveNav();
 }
 $('#arcBtn').onclick=()=>{
+  const existing=archive[monthKey(new Date())];
+  if(existing){
+    showModal({title:'更新本月归档',body:'上次保存于 '+esc(new Date(existing.at).toLocaleString())+'。更新会替换当时的打卡、心情和阅读快照，照片会保留合并。',buttons:[
+      {label:'取消',onClick:hideModal},
+      {label:'更新归档',kind:'main',onClick:()=>{hideModal();saveCurrentMonth();}}
+    ]});
+  }else saveCurrentMonth();
+};
+async function saveCurrentMonth(){
   const k=monthKey(new Date());const arc=archive;
   const ex=arc[k]||{};
   const cur=wishes.flatMap(w=>(photos[w.id]||[]).map(u=>({name:w.name,url:u})));
@@ -1156,14 +1207,17 @@ $('#arcBtn').onclick=()=>{
   const fresh=cur.filter(p=>{if(seen.has(p.url))return false;seen.add(p.url);return true;});
   const photoList=(ex.photoList||[]).concat(fresh);
   const wishesSnap=wishes.map(w=>({name:w.name,min:w.min,g:w.g,count:w.count!==false,done:!!done[w.id],timed:timed[w.id]||0}));
-  arc[k]={sessions:store.get('sessions',[]).filter(s=>monthKey(new Date(s.ts))===k),reflection,dailyReflections:Object.fromEntries(Object.entries(store.get('dailyReflections',{})).filter(([date])=>date.startsWith(k))),bless:bless.slice(),focus:store.get('focusMin',0),
+  const snapshot={sessions:store.get('sessions',[]).filter(s=>monthKey(new Date(s.ts))===k),reflection,dailyReflections:Object.fromEntries(Object.entries(store.get('dailyReflections',{})).filter(([date])=>date.startsWith(k))),bless:bless.slice(),focus:store.get('focusMin',0),
     done:wishes.filter(w=>done[w.id]).length,mood:store.get('mood',''),
     rolled:ex.rolled||[],photoList,wishesSnap,
     bookSnap:books.map(b=>({title:b.title,author:b.author,status:b.status,progress:b.progress,note:b.note,totalMins:b.totalMins,startedAt:b.startedAt,finishedAt:b.finishedAt,
       sessions:(b.sessions||[]).filter(s=>monthKey(new Date(s.ts))===k)})),
     at:Date.now()};
-  saveArchive();refreshArcSel();$('#arcSel').value=k;showPast(k);
-};
+  const next={...arc,[k]:snapshot};
+  try{await _idb.writeBackup({wb_archive:JSON.stringify(next)});}
+  catch(e){alert('月归档保存失败，请检查存储空间后重试。');return;}
+  archive=next;refreshArcSel();$('#arcSel').value=k;showPast(k);
+}
 $('#arcSel').onchange=()=>{if($('#arcSel').value){$('#weekArcSel').value='';showPast($('#arcSel').value);}else { $('#past').classList.remove('show'); renderDash(); }};
 function archiveDetails(a, focus) {
   const journal=Object.entries(a.dailyReflections||{}).filter(([,v])=>v).map(([date,value])=>'<p>'+esc(date)+' · '+esc(value)+'</p>').join('');
@@ -1272,14 +1326,20 @@ async function weekArchiveCurrent(wkOverride){
   }
 }
 
-function resetWeeklyData(){
-  store.set('done', {});
-  store.set('timed', {});
-  store.set('bless', ['','','']);
-  store.set('mood', '');
-  _idb.set('photos', {});
-  store.set('reflection', '');
-  store.set('lastWeekKey', weekKey(new Date()));
+async function resetWeeklyData(){
+  const data={wb_done:'{}',wb_timed:'{}',wb_bless:JSON.stringify(['','','']),wb_mood:'""',
+    wb_photos:'{}',wb_reflection:'""',wb_lastWeekKey:JSON.stringify(weekKey(new Date()))};
+  const previous=new Map();
+  try{
+    for(const [key,value] of Object.entries(data)){
+      if(key==='wb_photos')continue;
+      previous.set(key,localStorage.getItem(key));localStorage.setItem(key,value);
+    }
+    await _idb.writeBackup(data);
+  }catch(e){
+    for(const [key,value] of previous){if(value===null)localStorage.removeItem(key);else localStorage.setItem(key,value);}
+    alert('开启新周失败，已有记录仍保留。请检查空间后重试。');return false;
+  }
   done = {}; timed = {}; photos = {};
   bless[0] = ''; bless[1] = ''; bless[2] = '';
   resetRepeat();
@@ -1287,6 +1347,7 @@ function resetWeeklyData(){
   $$('.mood').forEach(m=>m.classList.remove('sel'));
   $('#stMood').textContent='待记录';
   reflection = ''; if($('#dailyReflect'))$('#dailyReflect').value='';
+  return true;
 }
 
 function refreshWeekArcSel(){
@@ -1381,7 +1442,7 @@ refreshWeekArcSel();
 
 /* ---------- JSON 备份 / 恢复（抗 localStorage 易失） ---------- */
 function isArchiveStorage(key) {
-  return ['wb_photos','wb_covers','wb_archive','wb_weekArchive'].includes(key);
+  return key.startsWith('wb_previousLocal_')||['wb_photos','wb_covers','wb_archive','wb_weekArchive','wb_activityPhotos'].includes(key);
 }
 async function jsonBackup(){
   const button = $('#bkBtn');
@@ -1434,7 +1495,10 @@ function restoreFromJsonObj(p){
     throw Error('无法识别工作台备份');
   }
   entries.forEach(([, raw]) => JSON.parse(raw));
-  showModal({title:'♻️ 恢复备份',body:'将覆盖文件中包含的 '+entries.length+' 项数据。建议先保存当前完整备份。',buttons:[
+  const weeks=Object.keys(JSON.parse(p.data.wb_weekArchive||'{}')).length;
+  const months=Object.keys(JSON.parse(p.data.wb_archive||'{}')).length;
+  const savedAt=p.exportedAt?new Date(p.exportedAt).toLocaleString():'日期未知';
+  showModal({title:'♻️ 恢复备份',body:'备份时间：'+esc(savedAt)+'<br>周归档 '+weeks+' 份，月归档 '+months+' 份。<br>文件中包含的 '+entries.length+' 项会覆盖当前数据，建议先保存当前完整备份。',buttons:[
     {label:'确定恢复',kind:'main',onClick:async()=>{
       hideModal();
       const previous = new Map();
@@ -1890,7 +1954,7 @@ async function compressImg(file,maxDim) {
     canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));
     canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
     canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
-    const url=canvas.toDataURL('image/jpeg',0.62);
+    const url=canvas.toDataURL('image/jpeg',0.88);
     if(!url.startsWith('data:image/')) throw Error('图片处理失败');
     return url;
   } finally { URL.revokeObjectURL(source); }
@@ -1917,7 +1981,7 @@ fileInput.onchange=async()=>{
   try {
     for (const [i,file] of files.entries()){
       photoStatus('正在处理照片 '+(i+1)+' / '+files.length);
-      try { additions.push(await compressImg(file,520)); } catch {}
+      try { additions.push(await compressImg(file,1920)); } catch {}
     }
     if(!additions.length){alert('照片未能读取，请尝试从相册选择 JPEG 或 PNG 图片。');return;}
     const updated={...photos,[id]:[...(photos[id]||[]),...additions]};
@@ -1975,7 +2039,7 @@ function viewPhotos(urls,index,remove,add){
   $('#pvDel').onclick=async()=>{
     wrap.inert=true;
     try {
-      await remove(index);
+      if(await remove(index)===false)return;
       wrap.classList.remove('show');
       photoStatus('已删除所选照片');
     }catch{alert('删除未保存，请重试。');}
@@ -1986,6 +2050,7 @@ function viewPhotos(urls,index,remove,add){
 function localDateValue(date=new Date()){
   return date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0')+'-'+String(date.getDate()).padStart(2,'0');
 }
+let activityPhotos={};
 function openActivityRecord(w){
   showModal({title:'记一次 · '+w.name,body:`<div style="display:grid;gap:10px">
     <label>日期 <input id="activityDate" type="date" value="${localDateValue()}"></label>
@@ -1998,16 +2063,75 @@ function openActivityRecord(w){
       const btn=$('#mActs .main');btn.disabled=true;
       try{
         const images=[];
-        for(const f of Array.from($('#activityPhotos').files)) images.push(await compressImg(f,520));
+        for(const f of Array.from($('#activityPhotos').files)) images.push(await compressImg(f,1920));
         const sessions=store.get('sessions',[]);
-        sessions.push({id:uid(),ts,mins,name:w.name,g:w.g,photos:images});
+        const id=uid();
+        sessions.push({id,ts,mins,name:w.name,g:w.g,photoCount:images.length});
+        const nextPhotos={...activityPhotos,[id]:images};
         const raw=JSON.stringify(sessions),previous=localStorage.getItem('wb_sessions');
         localStorage.setItem('wb_sessions',raw);
-        try{await _idb.writeBackup({wb_sessions:raw});}
+        try{await _idb.writeBackup({wb_sessions:raw,wb_activityPhotos:JSON.stringify(nextPhotos)});}
         catch(err){if(previous===null)localStorage.removeItem('wb_sessions');else localStorage.setItem('wb_sessions',previous);throw err;}
-        $('#stFocus').textContent=weekFocusMin();renderDash();hideModal();photoStatus('已保存这次记录');
+        activityPhotos=nextPhotos;
+        $('#stFocus').textContent=weekFocusMin();renderWishes();renderDash();hideModal();photoStatus('已保存这次记录，可在归档看板查看');
       }catch(err){alert('保存失败，请检查照片格式或可用空间后重试。');btn.disabled=false;}
     }}]});
+}
+function showActivityHistory(w){
+  const records=store.get('sessions',[]).filter(s=>s.name===w.name).slice().reverse();
+  const rows=records.map(s=>'<div style="padding:8px;border-bottom:1px solid var(--line)">'+
+    esc(new Date(s.ts).toLocaleDateString())+' · '+Number(s.mins)+' 分钟'+
+    (s.id?' <button type="button" data-history-id="'+esc(s.id)+'">编辑</button>':'')+
+    (s.photos||activityPhotos[s.id]||[]).map((url,i)=>'<img class="weekly-thumb history-photo" data-history-photo="'+esc(s.id||'')+'" data-index="'+i+'" src="'+esc(url)+'" alt="活动照片">').join('')+'</div>').join('');
+  showModal({title:w.name+' · 活动记录',body:rows||'还没有活动记录',buttons:[{label:'完成',onClick:hideModal}]});
+  $('#mBody').querySelectorAll('[data-history-id]').forEach(btn=>btn.onclick=()=>editActivity(btn.dataset.historyId));
+  $('#mBody').querySelectorAll('.history-photo').forEach(img=>img.onclick=()=>{
+    const s=records.find(x=>x.id===img.dataset.historyPhoto);
+    if(s)openActivityPhotos(s,Number(img.dataset.index));
+  });
+}
+function openActivityPhotos(session,index){
+  const urls=session.photos||activityPhotos[session.id]||[];
+  viewPhotos(urls,index,async i=>{
+    if(!confirm('确定删除这张活动照片吗？'))return false;
+    if(session.photos){alert('旧版活动照片暂不支持删除，请保留原备份。');return false;}
+    const next={...activityPhotos,[session.id]:urls.filter((_,pos)=>pos!==i)};
+    await _idb.writeBackup({wb_activityPhotos:JSON.stringify(next)});
+    activityPhotos=next;renderDash();
+  });
+}
+function editActivity(id){
+  const current=store.get('sessions',[]);
+  const item=current.find(s=>s.id===id);
+  if(!item){alert('这条记录仅保存在旧归档中，暂时无法修改。');return;}
+  showModal({title:'修改活动记录',body:`<label>日期 <input id="editDate" type="date" value="${localDateValue(new Date(item.ts))}"></label><br><label>分钟 <input id="editMinutes" type="number" min="1" max="1440" value="${Number(item.mins)}"></label>`,buttons:[
+    {label:'取消',onClick:hideModal},
+    {label:'删除记录',onClick:()=>showModal({title:'删除活动记录',body:'确定删除这次活动和关联照片？此操作无法撤销。',buttons:[
+      {label:'取消',onClick:hideModal},
+      {label:'确认删除',kind:'main',onClick:()=>saveActivityChange(id,null)}
+    ]})},
+    {label:'保存',kind:'main',onClick:async()=>{
+      const minutes=Number($('#editMinutes').value);
+      const date=$('#editDate').value,ts=new Date(date+'T12:00:00').getTime();
+      if(!date||!Number.isFinite(ts)||!Number.isInteger(minutes)||minutes<1||minutes>1440){alert('请输入日期和 1 到 1440 的整数分钟。');return;}
+      await saveActivityChange(id,{...item,mins:minutes,ts,edited:true});
+    }}
+  ]});
+}
+async function saveActivityChange(id,replacement){
+      const current=store.get('sessions',[]);
+      const sessions=current.flatMap(s=>s.id===id?(replacement?[replacement]:[]):[s]);
+      const patchSnapshots=source=>Object.fromEntries(Object.entries(source).map(([key,a])=>[key,
+        Array.isArray(a.sessions)?{...a,sessions:a.sessions.flatMap(s=>s.id===id?(replacement?[replacement]:[]):[s])}:a]));
+      const nextArchive=patchSnapshots(archive), nextWeeks=patchSnapshots(weekArchive);
+      const nextPhotos={...activityPhotos};if(!replacement)delete nextPhotos[id];
+      const raw=JSON.stringify(sessions), old=localStorage.getItem('wb_sessions');
+      try{
+        localStorage.setItem('wb_sessions',raw);
+        try{await _idb.writeBackup({wb_sessions:raw,wb_archive:JSON.stringify(nextArchive),wb_weekArchive:JSON.stringify(nextWeeks),wb_activityPhotos:JSON.stringify(nextPhotos)});}
+        catch(e){if(old===null)localStorage.removeItem('wb_sessions');else localStorage.setItem('wb_sessions',old);throw e;}
+        activityPhotos=nextPhotos;archive=nextArchive;weekArchive=nextWeeks;hideModal();renderWishes();renderDash();$('#stFocus').textContent=weekFocusMin();
+      }catch(e){alert('保存失败，请重试。');}
 }
 function openGallery(id,index=0){
   const urls=photos[id]||[];
@@ -2150,14 +2274,25 @@ function start(){if(running)return;running=true;runStartTs=Date.now();runStartLe
 function stop(){if(running)left=calcLeft();running=false;runStartTs=0;clearInterval(timer);timer=null;updateIdle();
   $('#startBtn').textContent=left===total?'开始':'继续';
   if(left>0&&left<total)setState('短暂休息一下');saveTimer();}
+function confirmTimerSwitch(action){
+  if(running) left=calcLeft();
+  if(left>=total||left<=0){action();return;}
+  if(running) stop();
+  showModal({title:'切换计时',body:'当前计时已暂停，你可以先记录已完成的时间。',buttons:[
+    {label:'继续当前计时',onClick:()=>{hideModal();start();}},
+    {label:'放弃并切换',onClick:()=>{hideModal();action();}},
+    ...(mode==='focus' && total-left>=30?[{label:'记录并切换',kind:'main',onClick:()=>{hideModal();finishTimer(true);hideModal();action();}}]:[])
+  ]});
+}
 function setMode(md){
   mode=md;total=DUR[md];left=total;linkedId=null;presetName='';runStartTs=0;$('#timerCard').classList.remove('linked');
   running=false;clearInterval(timer);timer=null;updateIdle();
   $$('.mode-btn').forEach(b=>b.classList.toggle('active',b.dataset.mode===md));
   setState(md==='focus'?'准备好了吗':'放松一下 · 深呼吸');render();saveTimer();
 }
-$$('.mode-btn').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
-function linkTimer(w){
+$$('.mode-btn').forEach(b=>b.onclick=()=>confirmTimerSwitch(()=>setMode(b.dataset.mode)));
+function linkTimer(w){confirmTimerSwitch(()=>startLinkedTimer(w));}
+function startLinkedTimer(w){
   total=(w.min>0?w.min:25)*60;left=total;linkedId=w.id;mode='focus';
   $$('.mode-btn').forEach(b=>b.classList.toggle('active',b.dataset.mode==='focus'));
   $('#timerCard').classList.add('linked');
@@ -2182,11 +2317,11 @@ function chime(){
 }
 $('#startBtn').onclick=()=>running?stop():start();
 $('#endBtn').onclick=()=>{if(running)stop();finishTimer(true);};
-$('#resetBtn').onclick=()=>{
+$('#resetBtn').onclick=()=>confirmTimerSwitch(()=>{
   running=false;clearInterval(timer);timer=null;runStartTs=0;
   left=total;linkedId=null;$('#timerCard').classList.remove('linked');
   updateIdle();setState(mode==='focus'?'准备好了吗':'放松一下 · 深呼吸');
-  render();$('#startBtn').textContent='开始';saveTimer();};
+  render();$('#startBtn').textContent='开始';saveTimer();});
 
 /* 预设（含自定义保存） */
 const DEFAULT_PRESETS=[['📖 看书',25],['🎸 弹琴',40],['🧘 瑜伽',60],['☕ 小憩',5]];
@@ -2198,7 +2333,7 @@ function renderPresets(){
     const isCustom=idx>=DEFAULT_PRESETS.length;
     b.innerHTML=label+' '+min+(isCustom?'<span class="x" title="移除">×</span>':'');
     b.onclick=e=>{if(e.target.classList.contains('x')){custom.splice(idx-DEFAULT_PRESETS.length,1);
-      store.set('customPresets',custom);renderPresets();return;}setMode(isCustom ? mode : label==='☕ 小憩' ? 'relax' : 'focus');applyPreset(min);presetName=isCustom?'':label.replace(/^\S+\s*/, '');setState(presetName?'准备记录 · '+presetName:'预设 · 随时开始');saveTimer();};
+      store.set('customPresets',custom);renderPresets();return;}confirmTimerSwitch(()=>{setMode(isCustom ? mode : label==='☕ 小憩' ? 'relax' : 'focus');applyPreset(min);presetName=isCustom?'':label.replace(/^\S+\s*/, '');setState(presetName?'准备记录 · '+presetName:'预设 · 随时开始');saveTimer();});};
     box.appendChild(b);
   });
   const add=document.createElement('span');add.className='preset add';add.textContent='＋自定义';
@@ -2263,10 +2398,11 @@ function renderDash(){
   const period = week || month || monthKey(new Date());
   const getPeriod = week ? weekKey : monthKey;
   const allSessions=store.get('sessions',[]);
-  const archived = snapshot && Array.isArray(snapshot.sessions) ? snapshot.sessions :
+  const archivedRaw = snapshot && Array.isArray(snapshot.sessions) ? snapshot.sessions :
     allSessions.filter(s=>getPeriod(new Date(s.ts))===period && (!snapshot?.at || s.ts<=snapshot.at));
+  const archived=archivedRaw.filter(s=>getPeriod(new Date(s.ts))===period);
   const existing=new Set(archived.map(s=>s.id).filter(Boolean));
-  const later=snapshot ? allSessions.filter(s=>s.id && !existing.has(s.id) && Array.isArray(s.photos) && getPeriod(new Date(s.ts))===period) : [];
+  const later=snapshot ? allSessions.filter(s=>s.id && !existing.has(s.id) && (s.edited||Array.isArray(s.photos)||s.photoCount!==undefined) && getPeriod(new Date(s.ts))===period) : [];
   const ss=archived.concat(later);
   $('#dashTitle').textContent = (week ? week+' 起的一周' : month || '本月')+'专注看板';
   $('#dashLabel').textContent = '当期专注分钟';
@@ -2284,7 +2420,7 @@ function renderDash(){
   $('#dashBars').innerHTML = entries.length
     ? entries.map(([name,minutes])=>{
         const logs=ss.filter(s=>(s.name||'自由专注')===name);
-        const rows=logs.map(s=>'<p>'+esc(new Date(s.ts).toLocaleString())+' · '+Number(s.mins)+' 分钟</p>'+(s.photos||[]).map(u=>'<img class="weekly-thumb activity-photo" src="'+esc(u)+'" alt="活动照片">').join('')).join('');
+        const rows=logs.map(s=>'<p>'+esc(new Date(s.ts).toLocaleString())+' · '+Number(s.mins)+' 分钟'+(s.id?' <button type="button" data-edit-session="'+esc(s.id)+'">编辑</button>':'')+'</p>'+(s.photos||activityPhotos[s.id]||[]).map((u,i)=>'<img class="weekly-thumb activity-photo" data-session="'+esc(s.id||'')+'" data-index="'+i+'" src="'+esc(u)+'" alt="活动照片">').join('')).join('');
         return '<details><summary class="dbar"><span class="dn">'+esc(name)+'</span><span class="dtrack"><i style="width:'+Math.round(minutes/max*100)+'%"></i></span><span class="dv">'+minutes+'min ›</span></summary>'+rows+'<p>小计 '+minutes+' 分钟</p></details>';
       }).join('')
     : '<div class="empty" style="padding:8px">这段时间没有可显示的专注记录</div>';
@@ -2293,12 +2429,11 @@ function renderDash(){
     $('#dashBars').insertAdjacentHTML('beforeend','<details><summary>逐次专注记录（'+ss.length+'）</summary>'+rows.join('')+'</details>');
   }
   $('#dashBars').querySelectorAll('.activity-photo').forEach(img=>img.onclick=()=>{
-    $('#pvImg').src=img.src;$('#pvCount').textContent='活动照片';
-    $('#pvDel').style.display='none';$('#pvAdd').style.display='none';
-    $('#pvWrap').classList.add('show');
-    $('#pvPrev').onclick=null;$('#pvNext').onclick=null;
-    $('#pvClose').onclick=()=>$('#pvWrap').classList.remove('show');
+    const session=ss.find(s=>s.id===img.dataset.session);
+    if(!session)return;
+    openActivityPhotos(session,Number(img.dataset.index));
   });
+  $('#dashBars').querySelectorAll('[data-edit-session]').forEach(button=>button.onclick=()=>editActivity(button.dataset.editSession));
   renderReadStats();
   return {total, entries};
 }
@@ -2324,7 +2459,7 @@ async function checkNewWeek() {
             kind: 'main',
             onClick: async () => {
               if (!await weekArchiveCurrent(prevWk)) return;
-              resetWeeklyData();
+              if (!await resetWeeklyData()) return;
               hideModal();
               sessionStorage.setItem('wb_roll', '1');
               refreshWeekArcSel();
@@ -2338,8 +2473,8 @@ async function checkNewWeek() {
           },
           {
             label: '不归档，直接开始新周',
-            onClick: () => {
-              resetWeeklyData();
+            onClick: async () => {
+              if (!await resetWeeklyData()) return;
               store.set('lastWeekKey', cw);
               hideModal();
               refreshWeekArcSel();
@@ -2375,7 +2510,7 @@ async function checkNewWeek() {
             kind: 'main',
             onClick: async () => {
               if (!await weekArchiveCurrent(prevWk)) return;
-              resetWeeklyData();
+              if (!await resetWeeklyData()) return;
               hideModal();
               sessionStorage.setItem('wb_roll', '1');
               refreshWeekArcSel();
@@ -2402,7 +2537,7 @@ async function checkNewWeek() {
 
   if (alreadyArchived) {
     if (!await weekArchiveCurrent(lastWk)) return;
-    resetWeeklyData();
+    if (!await resetWeeklyData()) return;
     refreshWeekArcSel();
     renderWishes();
     renderDash();
@@ -2419,7 +2554,7 @@ async function checkNewWeek() {
         kind: 'main',
         onClick: async () => {
           if (!await weekArchiveCurrent(lastWk)) return;
-          resetWeeklyData();
+          if (!await resetWeeklyData()) return;
           hideModal();
           sessionStorage.setItem('wb_roll', '1'); // 避免周日弹窗重复出现
           refreshWeekArcSel();
@@ -2534,6 +2669,12 @@ $('#fontBtn').onclick=()=>{
   store.set('fontScale',fontIdx);
   applyFontSize();
 };
+document.body.inert=false;
+})().catch(error=>{
+  document.body.inert=false;
+  document.body.innerHTML='<main style="padding:24px">数据读取失败。请不要清除浏览器数据，检查设备空间后重新打开工作台。</main>';
+  console.error(error);
+});
 </script>
 </body>
 </html>
