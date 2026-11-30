@@ -564,6 +564,13 @@ body[data-skin="winter"] .header::before{border-radius:20%;transform:rotate(45de
 .affirm,.mood.sel span,body.dark .affirm,body.dark .mood.sel span{color:var(--ink)}
 .mood.sel,body.dark .mood.sel{border-color:var(--progress-b)}
 .bm-field input:focus,.bm-field textarea:focus,.bless textarea:focus{box-shadow:0 0 0 2px var(--tint-mood)}
+/* 卡片簿按需加载，沿用独立页面与数据。 */
+body.has-tabs.cardbook-open{padding:0}
+body.cardbook-open .wrap{gap:0}
+body.cardbook-open .foot{display:none}
+#page-cardbook{height:calc(100vh - 78px);height:calc(100dvh - 78px - env(safe-area-inset-bottom,0px));min-height:0;gap:0}
+body.cardbook-open.has-floating-timer #page-cardbook{height:calc(100dvh - 142px - env(safe-area-inset-bottom,0px))}
+.cardbook-frame{display:block;flex:1;width:100%;height:100%;min-height:0;border:0;background:transparent}
 
 </style>
 </head>
@@ -761,19 +768,24 @@ body[data-skin="winter"] .header::before{border-radius:20%;transform:rotate(45de
         <button id="rsBtn">♻️ 恢复</button>
         <input type="file" id="rsFile" accept="application/json,.json,text/html,.html,.htm" style="display:none">
       </div>
-      <p style="font-size:calc(12px * var(--text-scale,1));color:var(--ink-soft);text-align:center">导出回顾用于浏览；完整备份用于恢复数据。</p><p id="backupStatus" class="backup-status"></p><button type="button" id="beforeRestoreDownload" hidden>下载恢复前的备份</button>
+      <p style="font-size:calc(12px * var(--text-scale,1));color:var(--ink-soft);text-align:center">导出回顾用于浏览；完整备份用于恢复工作台记录。卡片簿请在「卡片 → 备份」中单独保存。</p><p id="backupStatus" class="backup-status"></p><button type="button" id="beforeRestoreDownload" hidden>下载恢复前的备份</button>
       <button type="button" id="legacyReflectionBtn" hidden>查看旧感悟</button>
     </section>
   </div>
 
-  <nav class="tabs">
+  <section class="page" id="page-cardbook" aria-label="卡片簿">
+    <iframe class="cardbook-frame" id="cardbookFrame" title="卡片簿：储蓄卡与充值卡管理" data-src="./cards/?embedded=1"></iframe>
+  </section>
+
+  <nav class="tabs" aria-label="小美满导航">
     <button class="tab active" data-page="checkin"><span class="ticon">📌</span>打卡</button>
     <button class="tab" data-page="dashboard"><span class="ticon">📖</span>阅读</button>
+    <button class="tab" data-page="cardbook"><span class="ticon">💳</span>卡片</button>
     <button class="tab" data-page="archive"><span class="ticon">📂</span>归档</button>
   </nav>
   <div id="timerFloating" class="timer-floating" hidden><span id="timerFloatingLabel"></span><button type="button" id="timerFloatingToggle">暂停</button><button type="button" id="timerFloatingOpen">查看</button></div>
 
-  <div class="foot">小美满 · v2.13.0 · 所有数据保存在本机，私密安全</div>
+  <div class="foot">小美满 · v2.13.1 · 所有数据保存在本机，私密安全</div>
 </div>
 
 <!-- 柔和弹窗 -->
@@ -955,6 +967,14 @@ if(navigator.storage&&navigator.storage.persist){try{navigator.storage.persist()
 
 /* 底部 Tab 切换（提前绑定：即使下方数据初始化出错，tab 也能正常点击） */
 document.body.classList.add('has-tabs');
+function syncCardbookAppearance(){
+  const frame=$('#cardbookFrame');if(!frame.getAttribute('src'))return;
+  const colors=getComputedStyle(document.body),mapping={bg:'bg',paper:'card',ink:'ink',muted:'ink-soft',accent:'accent',line:'line',soft:'tint-mood'};
+  const variables=Object.fromEntries(Object.entries(mapping).map(([name,source])=>[name,colors.getPropertyValue('--'+source).trim()]));
+  variables.danger=document.body.classList.contains('dark')?'#F0AB98':'#A24E3E';
+  frame.contentWindow.postMessage({type:'xiaomeiman-appearance',variables,textScale:Number(colors.getPropertyValue('--text-scale'))||1},location.origin==='null'?'*':location.origin);
+}
+$('#cardbookFrame').addEventListener('load',syncCardbookAppearance);
 (function(){
   const tabs = $$('.tab');
   const pages = $$('.page');
@@ -965,6 +985,8 @@ document.body.classList.add('has-tabs');
       pages.forEach(p => p.classList.remove('active'));
       const page = document.getElementById('page-' + t.dataset.page);
       if (page) page.classList.add('active');
+      const cardbook=t.dataset.page==='cardbook';document.body.classList.toggle('cardbook-open',cardbook);
+      if(cardbook){const frame=$('#cardbookFrame');if(!frame.getAttribute('src'))frame.src=frame.dataset.src;else syncCardbookAppearance();window.scrollTo({top:0});}
     };
   });
 })();
@@ -2654,6 +2676,7 @@ function setRingColor(elapsed){
 function render(){
   const floating=$('#timerFloating');
   floating.hidden=left<=0||(!running&&left===total);
+  document.body.classList.toggle('has-floating-timer',!floating.hidden);
   const target=linkedId?wishes.find(w=>w.id===linkedId)?.name:presetName;
   $('#timerTarget').textContent=target?'当前 · '+target:(mode==='relax'?'放松小憩':'自由专注');
   $('#timerCard').classList.toggle('compact',!running&&left===total&&!timerExpanded);
@@ -2997,6 +3020,7 @@ function applyAppearance(){
   $('meta[name="theme-color"]').content=colors[0];
   $('#themeBtn').title='外观与皮肤 · '+theme.name;$('#themeBtn').setAttribute('aria-label','外观与皮肤，当前'+theme.name+(appearanceDark?'，深色':'，浅色'));
   setRingColor(1-left/total);
+  syncCardbookAppearance();
 }
 async function chooseAppearance(nextSkin,nextDark){
   try{
@@ -3027,6 +3051,7 @@ function applyFontSize(){
   const lv=FONT_LEVELS[fontIdx]||FONT_LEVELS[0];
   document.body.style.zoom='';document.body.dataset.font=String(fontIdx);
   const b=$('#fontBtn');if(b){b.textContent=lv.icon;b.title='字号：'+lv.label;}
+  syncCardbookAppearance();
 }
 applyFontSize();
 $('#fontBtn').onclick=()=>{
