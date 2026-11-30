@@ -504,7 +504,6 @@ button,input,select,textarea{font-family:inherit;color:inherit}
 button{touch-action:manipulation}
 button:focus-visible,summary:focus-visible{outline:2px solid #8470ae;outline-offset:2px}
 .wish-title{background:none;border:0;padding:0;text-align:left;cursor:pointer;min-height:44px}
-.more-dot{color:var(--ink-soft);font-family:system-ui;font-size:calc(14px * var(--text-scale,1));flex-shrink:0}
 .item .item-head .name{font-size:calc(15px * var(--text-scale));line-height:1.5}
 .item .check{width:24px;height:24px;margin-top:10px;cursor:pointer}
 .item .timer-ic{width:44px;height:44px;font-size:calc(18px * var(--text-scale,1))}
@@ -562,6 +561,22 @@ body.has-tabs{padding-bottom:calc(110px + env(safe-area-inset-bottom,0px))}
 .journal-card #reflectionToday{min-height:40px;padding:6px 12px;border-radius:999px}
 .journal-card #dailyReflect{display:block;margin-top:0;min-height:140px;line-height:1.8}
 @media(max-width:360px){.journal-card .journal-date{margin-left:0}.journal-card .journal-head{row-gap:10px}}
+
+/* Empty albums need no extra row; keep the existing gallery below when photos exist. */
+.item:not(.has-photos) .wish-media{display:none}
+.item:not(.has-photos) .item-head{gap:4px}
+.item:not(.has-photos) .item-actions{gap:4px}
+.item .wish-title{min-width:0;gap:4px}
+.item .wish-name-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item .ph-dot:not(.show){display:none}
+.item .wish-photo-add.icon-only{display:grid;place-items:center;min-width:44px;width:44px;height:44px;padding:0;font-size:18px;border-radius:50%;background:var(--card)}
+.item:not(.has-photos) .time{max-width:84px;white-space:normal;line-height:1.35;text-align:center;padding:2px 4px}
+@media(max-width:360px){
+  .item:not(.has-photos){padding:8px 6px;gap:5px}
+  .item:not(.has-photos) .item-head{gap:3px}
+  .item:not(.has-photos) .item-actions{gap:2px}
+  .item:not(.has-photos) .time{padding:2px}
+}
 </style>
 </head>
 <body>
@@ -1046,7 +1061,7 @@ function buildItem(w){
       stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg></span>
     <div class="ibody">
       <div class="item-head">
-        <button type="button" class="name wish-title" aria-label="${esc(w.name)}，更多操作">${esc(w.name)}<span class="ph-dot${needPhoto?' show':''}"></span><span class="more-dot">···</span></button>
+        <button type="button" class="name wish-title" title="${esc(w.name)}：更多操作" aria-label="${esc(w.name)}，更多操作"><span class="wish-name-text">${esc(w.name)}</span><span class="ph-dot${needPhoto?' show':''}"></span></button>
         <div class="item-actions">
           ${isReadingWish(w)&&readingHint(w.name)?`<span class="book-ic has" title="阅读记录">📖</span>`:''}
           <button type="button" class="timer-ic" title="点击直接启动计时器" aria-label="启动 ${esc(w.name)} 计时">⏱</button>
@@ -1056,6 +1071,11 @@ function buildItem(w){
       </div>
       <div class="wish-media"><button type="button" class="photo-entry${photoCount?'':' empty-photo'}" aria-label="${photoCount?'查看本周照片，共 '+photoCount+' 张':'添加照片'}">${previewPictures.length?previewPictures.map((p,i)=>`<span class="photo-pair"><img class="photo-thumb" ${p.id?`data-preview-session="${esc(p.id)}" data-preview-index="${p.index}"`:''} loading="lazy" src="${esc(p.url)}" alt="${esc(w.name)} 照片 ${i+1}">${p.date?`<small>${esc(p.date)}</small>`:''}</span>`).join('')+'<span class="photo-count">'+photoCount+'张</span>':'<span>📷 添加照片</span>'}</button><button class="wish-photo-add" type="button" aria-label="为 ${esc(w.name)} 添加照片">＋ 照片</button></div>
     </div>`;
+  if(!photoCount){
+    const addPhoto=el.querySelector('.wish-photo-add');
+    addPhoto.textContent='📷';addPhoto.classList.add('icon-only');addPhoto.title='添加照片';
+    el.querySelector('.item-actions').appendChild(addPhoto);
+  }
   el.querySelector('.check').addEventListener('click',e=>{
     e.preventDefault();e.stopPropagation();
     const inp=el.querySelector('input');const now=!inp.checked;
