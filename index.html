@@ -627,6 +627,14 @@ body[data-weather-night="true"]{--scene-wash:rgba(10,19,27,.54)}
 .weather-bar{justify-content:center;margin-top:12px}
 body.cardbook-open .weather-bar{display:none}
 @media(max-width:560px){.brand{gap:7px}.weather-summary{font-size:12px}}
+
+/* Keep the native mobile date value on one line at accessible font sizes. */
+.journal-card #reflectionPicker{width:190px;min-width:190px;flex:0 0 190px;white-space:nowrap;line-height:1.4}
+#reflectionPicker::-webkit-date-and-time-value{white-space:nowrap;text-align:center;min-height:1.4em}
+#reflectionPicker::-webkit-datetime-edit{white-space:nowrap;padding:0}
+.journal-card .journal-head{flex-wrap:wrap}
+@media(max-width:560px){.journal-card .journal-date{max-width:100%;flex-wrap:nowrap}.journal-card #reflectionPicker{font-size:max(16px,calc(16px * var(--text-scale,1)))!important;width:clamp(190px,52vw,230px);min-width:190px;flex:0 0 auto}}
+
 </style>
 </head>
 <body>
