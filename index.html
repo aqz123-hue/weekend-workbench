@@ -585,6 +585,27 @@ body[data-skin]:not([data-skin="lavender"]) .header::before,body[data-skin]:not(
 .skin-sample{background-image:linear-gradient(var(--sample-wash,transparent),var(--sample-wash,transparent)),var(--sample-scene,none),linear-gradient(125deg,var(--sample-a),var(--sample-bg) 60%,var(--sample-b));background-size:cover;background-position:center}
 @media(max-width:560px){body::before{background-position:28% center}}
 
+
+/* Translucent seasonal surfaces keep the scenery visible while preserving text contrast. */
+body[data-skin]:not([data-skin="lavender"]) :is(.card,.header){
+background:color-mix(in srgb,var(--card) 70%,transparent);
+backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);
+}
+body[data-skin]:not([data-skin="lavender"]) :is(.composer,.item,.bless textarea,.past,.bm-field input,.bm-field textarea){
+background:color-mix(in srgb,var(--bg2) 76%,transparent);
+}
+body[data-skin]:not([data-skin="lavender"]).dark :is(.card,.header){
+background:color-mix(in srgb,var(--card) 80%,transparent);
+}
+
+@media (max-width:768px), (pointer:coarse){
+body input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),body textarea,body select{
+font-size:max(16px,calc(16px * var(--text-scale,1))) !important;
+}
+.grid,.card,.bless,.bm-field{min-width:0}
+.bless textarea,.bm-field input,.bm-field textarea{min-width:0;max-width:100%;box-sizing:border-box}
+}
+
 </style>
 </head>
 <body>
