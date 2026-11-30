@@ -571,6 +571,19 @@ body.cardbook-open .foot{display:none}
 #page-cardbook{height:calc(100vh - 78px);height:calc(100dvh - 78px - env(safe-area-inset-bottom,0px));min-height:0;gap:0}
 body.cardbook-open.has-floating-timer #page-cardbook{height:calc(100dvh - 142px - env(safe-area-inset-bottom,0px))}
 .cardbook-frame{display:block;flex:1;width:100%;height:100%;min-height:0;border:0;background:transparent}
+/* 插画固定在内容背后，卡片保留实色以保证阅读。图片未加载时沿用渐变底色。 */
+body{isolation:isolate;--scene-wash:rgba(255,255,255,.06)}
+body::before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;background-image:linear-gradient(var(--scene-wash),var(--scene-wash)),var(--scene-image,none);background-size:cover;background-position:center;background-repeat:no-repeat}
+body[data-skin="lavender"]::before{display:none}
+body[data-skin="spring"]{--scene-image:url('./assets/backgrounds/spring-v1.webp')}
+body[data-skin="summer"]{--scene-image:url('./assets/backgrounds/summer-v1.webp')}
+body[data-skin="autumn"]{--scene-image:url('./assets/backgrounds/autumn-v1.webp')}
+body[data-skin="winter"]{--scene-image:url('./assets/backgrounds/winter-v1.webp')}
+body.dark{--scene-wash:rgba(10,19,27,.74)}
+body[data-skin]:not([data-skin="lavender"]) .header{background:var(--scene-panel,var(--card));backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
+body[data-skin]:not([data-skin="lavender"]) .header::before,body[data-skin]:not([data-skin="lavender"]) .header::after{content:none}
+.skin-sample{background-image:linear-gradient(var(--sample-wash,transparent),var(--sample-wash,transparent)),var(--sample-scene,none),linear-gradient(125deg,var(--sample-a),var(--sample-bg) 60%,var(--sample-b));background-size:cover;background-position:center}
+@media(max-width:560px){body::before{background-position:28% center}}
 
 </style>
 </head>
@@ -785,7 +798,7 @@ body.cardbook-open.has-floating-timer #page-cardbook{height:calc(100dvh - 142px 
   </nav>
   <div id="timerFloating" class="timer-floating" hidden><span id="timerFloatingLabel"></span><button type="button" id="timerFloatingToggle">暂停</button><button type="button" id="timerFloatingOpen">查看</button></div>
 
-  <div class="foot">小美满 · v2.13.1 · 所有数据保存在本机，私密安全</div>
+  <div class="foot">小美满 · v2.13.2 · 所有数据保存在本机，私密安全</div>
 </div>
 
 <!-- 柔和弹窗 -->
@@ -3008,6 +3021,7 @@ const SKINS={
   winter:{name:'冬 · 初雪',hint:'冰蓝与安静雾灰',icon:'❄️',mark:'❄',light:['#F5F8FC','#EAF0F7','#FFFFFF','#344356','#708095','#D9E5EF','#CAD7E8','#E8EFF2','#E7EEF8','#F0F4FA','#4B688D','#A5BBD5','#7998BD'],dark:['#1B2430','#151D27','#273344','#E6EDF7','#AEBFD4','#3F5367','#354562','#2D3C47','#30415A','#2B394D','#B6CDEB','#536F96','#8AA9CF']}
 };
 const SKIN_VARS=['bg','bg2','card','ink','ink-soft','grad-a','grad-b','tint-body','tint-mood','tint-stat','accent','progress-a','progress-b'];
+const SCENES=Object.fromEntries(['spring','summer','autumn','winter'].map(key=>[key,'./assets/backgrounds/'+key+'-v1.webp']));
 let skin=Object.hasOwn(SKINS,store.get('skin','lavender'))?store.get('skin','lavender'):'lavender';
 let appearanceDark=!!store.get('dark',false);
 function applyAppearance(){
@@ -3016,6 +3030,7 @@ function applyAppearance(){
   SKIN_VARS.forEach((name,i)=>document.body.style.setProperty('--'+name,colors[i]));
   document.body.style.setProperty('--line',appearanceDark?'rgba(190,205,219,.22)':'rgba(100,116,130,.20)');
   document.body.style.setProperty('--season-mark',JSON.stringify(theme.mark));
+  document.body.style.setProperty('--scene-panel',colors[2]+'DE');
   $('.brand .logo').textContent=theme.icon;
   $('meta[name="theme-color"]').content=colors[0];
   $('#themeBtn').title='外观与皮肤 · '+theme.name;$('#themeBtn').setAttribute('aria-label','外观与皮肤，当前'+theme.name+(appearanceDark?'，深色':'，浅色'));
@@ -3030,7 +3045,7 @@ async function chooseAppearance(nextSkin,nextDark){
 function openAppearance(){
   const body='<p class="appearance-intro">留一点四季的颜色在身边</p><div class="skin-grid">'+Object.entries(SKINS).map(([key,s])=>{
     const c=appearanceDark?s.dark:s.light;
-    return '<button type="button" class="skin-choice" data-skin-choice="'+key+'" aria-pressed="'+(skin===key)+'" style="--sample-bg:'+c[0]+';--sample-card:'+c[2]+';--sample-a:'+c[5]+';--sample-b:'+c[6]+';--sample-accent:'+c[10]+'"><span class="skin-sample" aria-hidden="true"><span>'+s.icon+'</span><i></i><i></i><b>'+s.mark+'</b></span><span class="skin-choice-title">'+s.name+(skin===key?'<small>当前</small>':'')+'</span><span class="skin-choice-hint">'+s.hint+'</span></button>';
+    return '<button type="button" class="skin-choice" data-skin-choice="'+key+'" aria-pressed="'+(skin===key)+'" style="--sample-bg:'+c[0]+';--sample-card:'+c[2]+';--sample-a:'+c[5]+';--sample-b:'+c[6]+';--sample-accent:'+c[10]+';--sample-scene:'+(SCENES[key]?'url('+SCENES[key]+')':'none')+';--sample-wash:'+(appearanceDark?'rgba(10,19,27,.65)':'rgba(255,255,255,.05)')+'"><span class="skin-sample" aria-hidden="true"><span>'+s.icon+'</span><i></i><i></i><b>'+s.mark+'</b></span><span class="skin-choice-title">'+s.name+(skin===key?'<small>当前</small>':'')+'</span><span class="skin-choice-hint">'+s.hint+'</span></button>';
   }).join('')+'</div><div class="appearance-mode" role="group" aria-label="深浅模式"><button type="button" data-appearance-dark="false" aria-pressed="'+!appearanceDark+'">☀️ 浅色</button><button type="button" data-appearance-dark="true" aria-pressed="'+appearanceDark+'">🌙 深色</button></div>';
   showModal({title:'四季与颜色',body,buttons:[{label:'完成',onClick:hideModal}]});
   $$('#mBody [data-skin-choice]').forEach(b=>b.onclick=()=>chooseAppearance(b.dataset.skinChoice,appearanceDark));
