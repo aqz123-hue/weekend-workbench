@@ -606,6 +606,20 @@ font-size:max(16px,calc(16px * var(--text-scale,1))) !important;
 .bless textarea,.bm-field input,.bm-field textarea{min-width:0;max-width:100%;box-sizing:border-box}
 }
 
+
+.weather-bar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 14px;border-radius:16px;background:color-mix(in srgb,var(--card) 70%,transparent);color:var(--ink);font-size:14px}
+.weather-bar button{font:inherit;color:var(--ink);border:1px solid var(--line);border-radius:12px;background:var(--card);padding:8px 10px;min-height:40px;cursor:pointer}
+.weather-bar button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
+.weather-bar a{font-size:11px;color:var(--ink-soft)}
+.weather-fx{position:fixed;inset:0;pointer-events:none;z-index:-1}
+body[data-weather="cloud"] .weather-fx,body[data-weather="fog"] .weather-fx{background:linear-gradient(120deg,rgba(180,195,206,.25),rgba(229,235,240,.2))}
+body[data-weather="rain"] .weather-fx,body[data-weather="storm"] .weather-fx{background-image:repeating-linear-gradient(110deg,transparent 0 55px,rgba(160,189,210,.23) 56px 57px,transparent 58px 110px);background-size:120px 180px;animation:weather-rain 1.2s linear infinite;background-color:rgba(70,92,114,.13)}
+body[data-weather="snow"] .weather-fx{background-image:radial-gradient(circle,rgba(255,255,255,.8) 2px,transparent 3px);background-size:90px 110px;animation:weather-snow 12s linear infinite}
+body[data-weather-night="true"]{--scene-wash:rgba(10,19,27,.54)}
+@keyframes weather-rain{to{background-position:-60px 180px}}
+@keyframes weather-snow{to{background-position:40px 220px}}
+@media(prefers-reduced-motion:reduce){.weather-fx{animation:none!important}}
+
 </style>
 </head>
 <body>
@@ -3043,6 +3057,7 @@ const SKINS={
 };
 const SKIN_VARS=['bg','bg2','card','ink','ink-soft','grad-a','grad-b','tint-body','tint-mood','tint-stat','accent','progress-a','progress-b'];
 const SCENES=Object.fromEntries(['spring','summer','autumn','winter'].map(key=>[key,'./assets/backgrounds/'+key+'-v2.webp']));
+let weatherAuto=store.get('weatherAuto',true);
 let skin=Object.hasOwn(SKINS,store.get('skin','lavender'))?store.get('skin','lavender'):'lavender';
 let appearanceDark=!!store.get('dark',false);
 function applyAppearance(){
@@ -3059,6 +3074,7 @@ function applyAppearance(){
   syncCardbookAppearance();
 }
 async function chooseAppearance(nextSkin,nextDark){
+  weatherAuto=false;store.set('weatherAuto',false);document.body.removeAttribute('data-weather');document.body.removeAttribute('data-weather-night');
   try{
     await commitData({skin:nextSkin,dark:nextDark});skin=nextSkin;appearanceDark=nextDark;applyAppearance();openAppearance();
   }catch{alert('皮肤设置未保存，请重试。');}
@@ -3075,6 +3091,52 @@ function openAppearance(){
 $('#themeBtn').onclick=openAppearance;
 applyAppearance();
 
+
+
+/* Seasonal weather: location is requested only by an explicit button tap. */
+const weatherBar=document.createElement('div');
+weatherBar.className='weather-bar';
+weatherBar.innerHTML='<span id="weatherStatus" role="status">宁波 · 天气加载中</span><button type="button" id="weatherAuto">四季随天气</button><button type="button" id="weatherLocate">使用定位</button><button type="button" id="weatherNingbo">宁波</button><a href="https://open-meteo.com/" target="_blank" rel="noopener">天气来源</a>';
+document.querySelector('.header').after(weatherBar);
+const weatherFX=document.createElement('div');weatherFX.className='weather-fx';weatherFX.setAttribute('aria-hidden','true');document.body.append(weatherFX);
+let weatherPlace={latitude:29.8683,longitude:121.5440,label:'宁波'},weatherCurrent=null,weatherRequest=0;
+function weatherKind(code){return [71,73,75,77,85,86].includes(code)?'snow':code>=95?'storm':[51,53,55,56,57,61,63,65,66,67,80,81,82].includes(code)?'rain':[45,48].includes(code)?'fog':code>=2?'cloud':'clear'}
+function paintWeather(){
+  if(!weatherAuto)return;
+  const date=new Date();
+  const month=Number(new Intl.DateTimeFormat('en',{timeZone:weatherCurrent?.timezone||'Asia/Shanghai',month:'numeric'}).format(date));
+  const m=weatherPlace.latitude<0?(month+5)%12+1:month;
+  skin=m>=3&&m<=5?'spring':m>=6&&m<=8?'summer':m>=9&&m<=11?'autumn':'winter';
+  if(weatherCurrent){appearanceDark=!weatherCurrent.is_day;document.body.dataset.weather=weatherKind(weatherCurrent.weather_code);document.body.dataset.weatherNight=String(!weatherCurrent.is_day)}
+  applyAppearance();
+}
+async function refreshWeather(){
+  const request=++weatherRequest,place={...weatherPlace};
+  document.querySelector('#weatherStatus').textContent=place.label+' · 天气更新中';
+  try{
+    const url=new URL('https://api.open-meteo.com/v1/forecast');
+    url.search=new URLSearchParams({latitude:place.latitude.toFixed(2),longitude:place.longitude.toFixed(2),current:'temperature_2m,weather_code,is_day',timezone:'auto'});
+    const response=await fetch(url,{signal:AbortSignal.timeout(12000)});
+    if(!response.ok)throw Error('weather');
+    const data=await response.json(),current=data.current;
+    if(!Number.isFinite(current?.temperature_2m)||!Number.isFinite(current.weather_code)||![0,1].includes(current.is_day))throw Error('weather');
+    if(request!==weatherRequest)return;
+    weatherCurrent={...current,timezone:data.timezone};
+    const names={clear:'晴',cloud:'多云 / 阴',fog:'雾',rain:'雨',snow:'雪',storm:'雷雨'};
+    document.querySelector('#weatherStatus').textContent=place.label+' · '+names[weatherKind(current.weather_code)]+' '+Math.round(current.temperature_2m)+'°C'+(current.is_day?'':' · 夜间');
+    paintWeather();
+  }catch{if(request===weatherRequest){document.querySelector('#weatherStatus').textContent=place.label+' · 天气暂不可用';weatherCurrent=null;document.body.removeAttribute('data-weather');document.body.removeAttribute('data-weather-night');paintWeather()}}
+}
+document.querySelector('#weatherAuto').onclick=()=>{weatherAuto=!weatherAuto;store.set('weatherAuto',weatherAuto);document.querySelector('#weatherAuto').setAttribute('aria-pressed',String(weatherAuto));if(weatherAuto)paintWeather();else{document.body.removeAttribute('data-weather');document.body.removeAttribute('data-weather-night')}};
+document.querySelector('#weatherAuto').setAttribute('aria-pressed',String(weatherAuto));
+document.querySelector('#weatherLocate').onclick=()=>{
+  if(!navigator.geolocation){weatherPlace={latitude:29.8683,longitude:121.5440,label:'宁波（定位不可用）'};refreshWeather();return}
+  document.querySelector('#weatherStatus').textContent='正在获取位置…';
+  navigator.geolocation.getCurrentPosition(p=>{weatherPlace={latitude:p.coords.latitude,longitude:p.coords.longitude,label:'当前位置'};refreshWeather()},()=>{weatherPlace={latitude:29.8683,longitude:121.5440,label:'宁波（定位未获授权或失败）'};refreshWeather()},{enableHighAccuracy:false,timeout:10000,maximumAge:1800000});
+};
+document.querySelector('#weatherNingbo').onclick=()=>{weatherPlace={latitude:29.8683,longitude:121.5440,label:'宁波'};refreshWeather()};
+paintWeather();refreshWeather();
+setInterval(()=>{if(!document.hidden)refreshWeather()},1800000);
 
 /* ---------- 字号调节：标准 / 大 / 特大 ---------- */
 const FONT_LEVELS=[
