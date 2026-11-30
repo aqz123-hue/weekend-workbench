@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#edf3ef">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="卡片簿">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23386d59'/%3E%3Cg fill='none' stroke='%23fbfcf9' stroke-width='3'%3E%3Crect x='13' y='21' width='38' height='29' rx='5'/%3E%3Cpath d='m18 21 3-8 30 8M13 31h38M21 41h9'/%3E%3C/g%3E%3C/svg%3E">
+<title>卡片簿 · 把每一张卡记清楚</title>
+<style>
+:root{--bg:#edf3ef;--paper:#fbfcf9;--ink:#263d35;--muted:#6a7d73;--accent:#386d59;--line:#d6e1d9;--soft:#e2ece5;--danger:#a24e3e}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 95% 0,#d4e5d9,transparent 52%),var(--bg);color:var(--ink);font:16px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;min-height:100vh;padding:30px 18px calc(28px + env(safe-area-inset-bottom));-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit;max-width:100%}button{cursor:pointer;touch-action:manipulation}button:disabled{opacity:.5;cursor:wait}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:3px}button{min-height:44px}button svg{width:20px;height:20px}svg{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.shell{max-width:980px;margin:auto}.head{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:28px}.brand{display:flex;align-items:center;gap:12px}.brand-icon{width:46px;height:46px;border-radius:16px;background:var(--accent);color:white;display:grid;place-items:center}.brand-icon svg{width:25px;height:25px}h1{font-size:25px;font-weight:600;letter-spacing:2px;margin:0}p{margin:0}.subtitle{color:var(--muted);font-size:14px;margin-top:3px}.head-actions{display:flex;gap:6px}.quiet{background:none;border:0;border-radius:12px;padding:9px;color:var(--muted)}.quiet:hover{background:var(--soft);color:var(--ink)}.head-actions .quiet{font-size:14px;white-space:nowrap}
+.overview{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}.summary{border:1px solid var(--line);border-radius:20px;padding:20px 22px;background:var(--paper);position:relative;overflow:hidden}.summary:after{content:'';position:absolute;width:100px;height:100px;border:1px solid var(--line);border-radius:50%;right:-30px;top:-25px;pointer-events:none}.summary small{font-size:14px;color:var(--muted)}.summary strong{display:block;font-size:29px;font-weight:500;letter-spacing:.4px;margin:7px 0 2px;font-variant-numeric:tabular-nums}.summary span{font-size:13px;color:var(--muted)}.summary.prepaid{background:#e2ece4}.manual-note{font-size:13px;color:var(--muted);margin:0 3px 28px}
+.toolbar{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-bottom:18px}.filters{display:flex;gap:3px;background:#e1eae3;padding:4px;border-radius:13px}.filters button{background:none;border:0;border-radius:10px;padding:8px 13px;font-size:14px;white-space:nowrap}.filters button[aria-pressed=true]{background:var(--paper);box-shadow:0 2px 5px #263d350a}.primary{background:var(--accent);color:white;border:1px solid transparent;border-radius:12px;padding:9px 16px;font-size:15px}.primary:hover{filter:brightness(1.08)}.search-row{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-bottom:20px}.search{flex:1;max-width:400px;min-width:0;background:#ffffff80;border:1px solid var(--line);padding:11px 14px;border-radius:12px;font-size:15px}.archive-toggle{display:flex;align-items:center;gap:5px;font-size:14px;color:var(--muted);white-space:nowrap;min-height:44px}.archive-toggle input{width:18px;height:18px;accent-color:var(--accent)}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.card{position:relative;overflow:hidden;border:1px solid var(--line);border-radius:22px;background:var(--paper);padding:20px;text-align:left;color:var(--ink);width:100%;box-shadow:0 3px 12px #263d3504;transition:transform .2s,box-shadow .2s}.card:hover{transform:translateY(-2px);box-shadow:0 8px 22px #263d350a}.card.prepaid{background:linear-gradient(125deg,#f9f7f0,#f0ece1)}.card.archived{opacity:.7}.card-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.card h2{font-size:18px;font-weight:600;margin:3px 0 2px;overflow-wrap:anywhere}.issuer{font-size:14px;color:var(--muted);overflow-wrap:anywhere}.kind{font-size:12px;color:var(--muted);white-space:nowrap;border:1px solid var(--line);border-radius:7px;padding:2px 7px}.card-code{font-variant-numeric:tabular-nums;letter-spacing:3px;font-size:15px;color:var(--muted);margin:20px 0 12px;min-height:25px}.card-purpose{font-size:14px;color:var(--muted);letter-spacing:0;overflow-wrap:anywhere}.card-bottom{display:flex;align-items:end;justify-content:space-between;gap:10px}.card-balance{font-size:26px;line-height:1.4;font-weight:500;font-variant-numeric:tabular-nums}.card-bottom small{font-size:12px;color:var(--muted)}.card-bottom>div{min-width:0}.card-balance{overflow-wrap:anywhere}.expiry{font-size:12px;color:var(--muted);margin-top:12px;border-top:1px solid var(--line);padding-top:10px}.expiry.soon{color:var(--danger)}.empty{grid-column:1/-1;text-align:center;background:var(--paper);border:1px dashed var(--line);border-radius:22px;padding:44px 20px}.empty svg{width:44px;height:44px;color:var(--muted);margin-bottom:12px}.empty h2{font-size:19px;margin:0 0 7px}.empty p{font-size:14px;color:var(--muted);margin-bottom:20px}.foot{font-size:12px;color:var(--muted);text-align:center;margin-top:32px}
+dialog{color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:24px;padding:0;width:min(520px,calc(100% - 28px));max-height:calc(100dvh - 36px);overscroll-behavior:contain;box-shadow:0 24px 80px #263d3526}dialog::backdrop{background:#20362e66;backdrop-filter:blur(3px)}.dialog-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:20px 22px 10px}.dialog-head h2{font-size:20px;margin:0}.dialog-body{padding:8px 22px 22px}.dialog-body p{overflow-wrap:anywhere}.form{display:grid;gap:14px}.field{display:grid;gap:5px;font-size:14px}.field input,.field select,.field textarea{width:100%;border:1px solid var(--line);background:#fff;border-radius:10px;padding:10px 12px;font-size:16px;min-height:46px}.field textarea{min-height:85px;resize:vertical}.field small{color:var(--muted);font-size:12px}.field-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}.form-actions{display:flex;gap:9px;justify-content:flex-end;margin-top:7px}.secondary{background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:9px 15px;font-size:15px}.danger{color:var(--danger)}.detail-hero{border-radius:17px;background:var(--soft);padding:20px;margin-bottom:16px}.detail-hero strong{display:block;font-size:32px;font-weight:500;font-variant-numeric:tabular-nums}.detail-hero small{color:var(--muted);font-size:13px}.detail-actions{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}.detail-meta{font-size:14px;color:var(--muted);display:grid;gap:8px;white-space:pre-wrap}.ledger-head{display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding-top:18px;margin-top:20px}.ledger-head h3{font-size:16px;margin:0}.ledger-head span{font-size:12px;color:var(--muted)}.ledger-row{padding:13px 0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 12px}.ledger-row p{font-size:14px;overflow-wrap:anywhere}.ledger-row small{color:var(--muted);font-size:12px}.ledger-row strong{font-size:16px;font-weight:500;font-variant-numeric:tabular-nums}.ledger-row button{padding:0 5px;min-height:28px;font-size:12px;justify-self:end}.ledger-note{font-size:14px;color:var(--muted);padding:15px 0}.data-buttons{display:grid;gap:12px;margin-top:18px}.data-buttons button{text-align:left;padding:13px 15px}.data-buttons small{display:block;font-size:12px;opacity:.8;margin-top:3px}.inline-error{color:var(--danger);font-size:14px;min-height:1.5em}.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:white;padding:10px 18px;border-radius:12px;z-index:10;max-width:calc(100% - 36px);width:max-content;font-size:14px;box-shadow:0 6px 25px #0002}.toast:empty{display:none}.blocked{border:1px solid var(--line);border-radius:18px;padding:28px;background:var(--paper)}.balance-unknown{font-size:17px;color:var(--muted)}
+@media(max-width:600px){body{padding:22px 14px calc(24px + env(safe-area-inset-bottom))}.head{gap:8px;margin-bottom:23px}.brand{gap:9px}.brand-icon{width:40px;height:40px;border-radius:13px}h1{font-size:22px}.subtitle{font-size:12px}.head-actions{gap:0}.head-actions .quiet{font-size:13px;padding:7px}.summary{padding:16px 15px;border-radius:17px}.summary strong{font-size:24px}.summary small{font-size:13px}.summary span{font-size:12px}.toolbar{gap:8px;flex-wrap:wrap}.filters button{padding:8px 11px}.toolbar>.primary{font-size:14px;padding:9px 12px}.cards{grid-template-columns:1fr;gap:12px}.card{padding:20px;border-radius:20px}.manual-note{margin-bottom:23px}.search{font-size:14px}.archive-toggle{font-size:13px}.dialog-head{padding:16px 18px 8px}.dialog-body{padding:8px 18px 20px}.field-row{gap:10px}.detail-hero strong{font-size:29px}}
+.summary strong,.detail-hero strong{overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main class="shell">
+  <header class="head"><div class="brand"><div class="brand-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="14" rx="3"/><path d="m6 6 1-3 14 3M3 11h18M7 16h3"/></svg></div><div><h1>卡片簿</h1><p class="subtitle">把每一张卡，记得清清楚楚</p></div></div><div class="head-actions"><button class="quiet" id="privacy" aria-label="显示余额">显示余额</button><button class="quiet" id="dataBtn">备份</button></div></header>
+  <section class="overview" aria-label="已记录余额"><div class="summary"><small>储蓄卡 · 已记录余额</small><strong id="bankTotal">••••</strong><span id="bankCount">0 张在用</span></div><div class="summary prepaid"><small>充值卡 · 剩余余额</small><strong id="prepaidTotal">••••</strong><span id="prepaidCount">0 张在用</span></div></section>
+  <p class="manual-note">余额由你手动记录，以银行或商家的实际余额为准。</p>
+  <div class="toolbar"><div class="filters" role="group" aria-label="卡片类型"><button data-filter="all" aria-pressed="true">全部</button><button data-filter="bank" aria-pressed="false">储蓄卡</button><button data-filter="prepaid" aria-pressed="false">充值卡</button></div><button class="primary" id="addBtn">＋ 添加卡片</button></div>
+  <div class="search-row"><input class="search" id="search" type="search" aria-label="搜索卡片" placeholder="搜索名称、用途或尾号"><label class="archive-toggle"><input id="archived" type="checkbox">查看停用</label></div>
+  <section class="cards" id="cards" aria-label="我的卡片" aria-live="polite"><p class="ledger-note">正在读取卡片…</p></section>
+  <footer class="foot">卡片簿 · v1.0.0 · 保存在此浏览器，记得备份</footer>
+</main>
+<dialog id="dialog"><div class="dialog-head"><h2 id="dialogTitle"></h2><button class="quiet" id="closeDialog" aria-label="关闭">✕</button></div><div class="dialog-body" id="dialogBody"></div></dialog>
+<div class="toast" id="toast" role="status"></div>
+<input type="file" id="restoreFile" accept=".json,application/json" hidden>
+<script>
+(()=>{
+'use strict';
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const APP='卡片簿',DB='LittleCards',MAX=99999999999,uid=()=>crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2);
+const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');};
+const validDate=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&!isNaN(new Date(s+'T12:00:00'))&&(()=>{const d=new Date(s+'T12:00:00');return d.getFullYear()===Number(s.slice(0,4))&&d.getMonth()+1===Number(s.slice(5,7))&&d.getDate()===Number(s.slice(8));})();
+const empty=()=>({version:1,revision:0,cards:[],settings:{showBalances:false},updatedAt:Date.now()});
+let state=empty(),database,filter='all',busy=false,stale=false,lastFocus=null,toastTimer,initialForm='';
+function balance(card){return card.openingCents===null?null:card.openingCents+card.entries.reduce((n,e)=>n+e.cents,0);}
+function money(cents){if(cents===null)return '未记录';return state.settings.showBalances?'¥'+(cents/100).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2}):'••••';}
+function parseMoney(value,optional=false){const text=String(value).trim();if(optional&&!text)return null;if(!/^\d{1,9}(?:\.\d{1,2})?$/.test(text))throw Error('金额请输入最多两位小数的非负数字');const [whole,fraction='']=text.split('.'),cents=Number(whole)*100+Number(fraction.padEnd(2,'0'));if(!Number.isSafeInteger(cents)||cents>MAX)throw Error('金额过大');return cents;}
+function validate(input){
+ if(!input||input.version!==1||!Array.isArray(input.cards)||input.cards.length>500||!Number.isSafeInteger(input.revision)||input.revision<0)throw Error('备份格式无效');
+ const ids=new Set(),entryIds=new Set();
+ const text=(v,max,required=false)=>{if(typeof v!=='string'||v.length>max||(required&&!v.trim()))throw Error('卡片文字格式无效');return v;};
+ const timestamp=v=>{if(!Number.isSafeInteger(v)||v<0||v>8640000000000000)throw Error('记录时间无效');return v;};
+ const cards=input.cards.map(c=>{
+  if(!c||!['bank','prepaid'].includes(c.type)||typeof c.id!=='string'||!c.id||c.id.length>100||ids.has(c.id)||!Array.isArray(c.entries)||c.entries.length>10000)throw Error('卡片或流水格式无效');ids.add(c.id);
+  if(c.openingCents!==null&&(!Number.isSafeInteger(c.openingCents)||c.openingCents<0||c.openingCents>MAX))throw Error('初始余额无效');
+  if(c.type==='prepaid'&&c.openingCents===null)throw Error('充值卡余额不能为空');
+  if(typeof c.last4!=='string'||(c.last4&&!/^\d{4}$/.test(c.last4))||typeof c.expires!=='string'||(c.expires&&!validDate(c.expires))||typeof c.archived!=='boolean')throw Error('尾号、有效期或停用状态无效');
+  const entries=c.entries.map(e=>{if(!e||typeof e.id!=='string'||!e.id||e.id.length>100||entryIds.has(e.id)||!['topup','spend','adjust'].includes(e.kind)||!Number.isSafeInteger(e.cents)||Math.abs(e.cents)>MAX||!validDate(e.date)||(e.kind==='topup'&&e.cents<=0)||(e.kind==='spend'&&e.cents>=0))throw Error('流水金额或日期无效');entryIds.add(e.id);return {id:e.id,kind:e.kind,cents:e.cents,date:e.date,note:text(e.note,300),createdAt:timestamp(e.createdAt)};});
+  const card={id:c.id,type:c.type,name:text(c.name,80,true),issuer:text(c.issuer,80),last4:c.last4,purpose:text(c.purpose,120),expires:c.expires,note:text(c.note,2000),archived:c.archived,openingCents:c.openingCents,createdAt:timestamp(c.createdAt),updatedAt:timestamp(c.updatedAt),entries};
+  const value=balance(card);if((value!==null&&(!Number.isSafeInteger(value)||value<0||value>MAX))||(value===null&&entries.length))throw Error('余额与流水不一致');return card;
+ });
+ return {version:1,revision:input.revision,cards,settings:{showBalances:input.settings?.showBalances===true},updatedAt:timestamp(input.updatedAt)};
+}
+function openDatabase(){return new Promise((resolve,reject)=>{const r=indexedDB.open(DB,1);r.onupgradeneeded=()=>r.result.createObjectStore('docs');r.onerror=()=>reject(Error('无法打开本地存储'));r.onsuccess=()=>resolve(r.result);});}
+function read(key='state'){return new Promise((resolve,reject)=>{const r=database.transaction('docs').objectStore('docs').get(key);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}
+async function save(next,recovery=null){
+ if(busy)throw Error('正在保存，请稍候');if(stale)throw Error('另一个页面已更新记录，请重新打开此页');
+ const expected=state.revision,candidate=validate({...next,revision:expected+1,updatedAt:Date.now()});busy=true;document.body.inert=true;$('#dialog').inert=true;$('#dialog').setAttribute('aria-busy','true');
+ try{
+  await new Promise((resolve,reject)=>{
+   const tx=database.transaction('docs','readwrite'),docs=tx.objectStore('docs'),request=docs.get('state');let conflict=false;
+   request.onsuccess=()=>{const revision=request.result?.revision||0;if(revision!==expected){conflict=true;tx.abort();return;}if(recovery)docs.put(recovery,'beforeRestore');docs.put(candidate,'state');};
+   tx.oncomplete=()=>resolve();tx.onabort=()=>{if(conflict)stale=true;reject(Error(conflict?'另一个页面已更新记录，请重新打开此页，避免覆盖新内容':'保存失败，已有记录仍保留。请检查设备空间后重试'));};tx.onerror=()=>{};
+  });
+  state=candidate;render();
+ }finally{busy=false;document.body.inert=false;$('#dialog').inert=false;$('#dialog').removeAttribute('aria-busy');}
+}
+function toast(text){clearTimeout(toastTimer);$('#toast').textContent=text;toastTimer=setTimeout(()=>$('#toast').textContent='',4500);}
+function formValue(){const form=$('#dialogBody form');return form?JSON.stringify([...new FormData(form)]):'';}
+function close(force=false){if(busy)return;if(!force&&initialForm&&initialForm!==formValue()&&!confirm('放弃尚未保存的修改？'))return;$('#dialog').close();initialForm='';lastFocus?.focus();}
+function modal(title,html){lastFocus=document.activeElement;$('#dialogTitle').textContent=title;$('#dialogBody').innerHTML=html;initialForm=formValue();if(!$('#dialog').open)$('#dialog').showModal();$('#dialog').scrollTop=0;}
+function formError(error){const output=$('#formError');if(output)output.textContent=error.message;else alert(error.message);}
+const dayLabel=ts=>new Date(ts).toLocaleDateString('zh-CN');
+function expiry(card){if(!card.expires)return '';const days=Math.round((new Date(card.expires+'T12:00:00')-new Date(today()+'T12:00:00'))/86400000);return '<div class="expiry'+(days<=30?' soon':'')+'">'+(days<0?'已过有效期 · ':days===0?'今天到期 · ':days<=30?days+' 天后到期 · ':'有效期至 ')+esc(card.expires)+'</div>';}
+function render(){
+ const active=state.cards.filter(c=>!c.archived),bank=active.filter(c=>c.type==='bank'),prepaid=active.filter(c=>c.type==='prepaid');
+ $('#bankTotal').textContent=money(bank.reduce((sum,c)=>sum+(balance(c)||0),0));$('#prepaidTotal').textContent=money(prepaid.reduce((sum,c)=>sum+balance(c),0));
+ $('#bankCount').textContent=bank.length+' 张在用'+(bank.some(c=>balance(c)===null)?' · '+bank.filter(c=>balance(c)===null).length+' 张未记余额':'');$('#prepaidCount').textContent=prepaid.length+' 张在用';
+ $('#privacy').textContent=state.settings.showBalances?'隐藏余额':'显示余额';$('#privacy').setAttribute('aria-label',$('#privacy').textContent);
+ const query=$('#search').value.trim().toLowerCase(),archived=$('#archived').checked;
+ const cards=state.cards.filter(c=>c.archived===archived&&(filter==='all'||c.type===filter)&&[c.name,c.issuer,c.last4,c.purpose].join(' ').toLowerCase().includes(query));
+ $('#cards').innerHTML=cards.length?cards.map(c=>'<button type="button" class="card '+c.type+(c.archived?' archived':'')+'" data-card="'+esc(c.id)+'" aria-label="查看'+esc(c.name)+'"><div class="card-top"><div><h2>'+esc(c.name)+'</h2><p class="issuer">'+esc(c.issuer||(c.type==='bank'?'储蓄卡':'充值卡'))+'</p></div><span class="kind">'+(c.archived?'已停用':c.type==='bank'?'储蓄卡':'充值卡')+'</span></div><div class="card-code">'+(c.last4?'•••• '+esc(c.last4):'<span class="card-purpose">'+esc(c.purpose||'留给日常的小安排')+'</span>')+'</div><div class="card-bottom"><div><small>'+(c.type==='prepaid'?'剩余余额':'已记录余额')+'</small><p class="card-balance'+(balance(c)===null?' balance-unknown':'')+'">'+money(balance(c))+'</p></div><small>'+dayLabel(c.updatedAt)+' 更新</small></div>'+expiry(c)+'</button>').join(''):'<div class="empty"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="15" rx="3"/><path d="M2 10h20M6 15h4"/></svg><h2>'+(state.cards.length?'这里还没有卡片':'每张卡，都有自己的小位置')+'</h2><p>'+(state.cards.length?'换个分类或搜索条件看看。':'储蓄卡记用途，充值卡记余额与每次消费。')+'</p>'+(!archived&&!query?'<button class="primary" id="emptyAdd">添加第一张卡</button>':'')+'</div>';
+ document.querySelectorAll('[data-card]').forEach(b=>b.onclick=()=>detail(b.dataset.card));if($('#emptyAdd'))$('#emptyAdd').onclick=()=>editCard();
+ document.querySelectorAll('[data-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.filter===filter)));
+}
+function editCard(id=null){
+ const existing=state.cards.find(c=>c.id===id),card=existing||{type:filter==='prepaid'?'prepaid':'bank',name:'',issuer:'',last4:'',purpose:'',expires:'',note:'',openingCents:null};
+ modal(existing?'编辑卡片':'添加卡片','<form id="cardForm" class="form"><label class="field">卡片类型<select id="cardType" name="type" '+(existing?'disabled':'')+'><option value="bank">储蓄卡</option><option value="prepaid">充值卡</option></select></label><label class="field">卡片名称<input name="name" id="cardName" required maxlength="80" placeholder="如：工资卡、理发充值卡" value="'+esc(card.name)+'"></label><div class="field-row"><label class="field"><span id="issuerLabel">银行 / 商家</span><input name="issuer" maxlength="80" value="'+esc(card.issuer)+'" placeholder="可选"></label><label class="field">尾号后四位<input name="last4" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" value="'+esc(card.last4)+'" placeholder="可选"></label></div><label class="field">用途<input name="purpose" maxlength="120" value="'+esc(card.purpose)+'" placeholder="如：日常消费、健身"></label>'+(!existing?'<label class="field"><span id="balanceLabel">当前余额（元）</span><input name="opening" id="opening" inputmode="decimal" placeholder="可选，暂不记录可留空"><small id="openingHint">后续可以在详情里更新余额。</small></label>':'')+'<label class="field">到期日<input name="expires" type="date" value="'+esc(card.expires)+'"><small>没有期限可以留空。</small></label><label class="field">备注<textarea name="note" maxlength="2000" placeholder="如：绑定平台、使用范围、门店地址">'+esc(card.note)+'</textarea></label><p class="inline-error" id="formError" role="alert"></p><div class="form-actions"><button type="button" class="secondary" id="cancelEdit">取消</button><button type="submit" class="primary">保存卡片</button></div></form>');
+ $('#cardType').value=card.type;
+ const updateType=()=>{const prepaid=$('#cardType').value==='prepaid';$('#issuerLabel').textContent=prepaid?'商家 / 门店':'银行名称';if($('#opening')){$('#opening').required=prepaid;$('#opening').placeholder=prepaid?'填写卡内现有余额，如 200.00':'可选，暂不记录可留空';$('#balanceLabel').textContent=prepaid?'现有余额（元）':'当前余额（元）';$('#openingHint').textContent=prepaid?'填写现在还剩多少，之后的充值和消费会在此基础上计算。':'后续可在详情里更新余额。';}};updateType();$('#cardType').onchange=updateType;initialForm=formValue();
+ $('#cancelEdit').onclick=()=>close();$('#cardForm').onsubmit=async e=>{
+  e.preventDefault();$('#formError').textContent='';const data=new FormData(e.currentTarget),type=existing?.type||data.get('type');
+  try{
+   const draft={...(existing||{id:uid(),createdAt:Date.now(),entries:[],archived:false}),type,name:String(data.get('name')).trim(),issuer:String(data.get('issuer')).trim(),last4:String(data.get('last4')).trim(),purpose:String(data.get('purpose')).trim(),expires:String(data.get('expires')),note:String(data.get('note')).trim(),updatedAt:Date.now(),openingCents:existing?existing.openingCents:parseMoney(data.get('opening'),type==='bank')};
+   await save({...state,cards:existing?state.cards.map(c=>c.id===id?draft:c):[draft,...state.cards]});filter=type;$('#archived').checked=!!draft.archived;$('#search').value='';render();close(true);toast('卡片已保存');
+  }catch(error){formError(error);}
+ };
+}
+function detail(id){
+ const c=state.cards.find(c=>c.id===id);if(!c)return;
+ const labels={topup:'充值',spend:'消费',adjust:'余额校准'},entries=c.entries.slice().sort((a,b)=>b.date.localeCompare(a.date)||b.createdAt-a.createdAt);
+ modal(c.name,'<div class="detail-hero"><small>'+esc(c.issuer||'')+(c.last4?' · 尾号 '+esc(c.last4):'')+'</small><strong>'+money(balance(c))+'</strong><small>手动记录 · '+dayLabel(c.updatedAt)+' 更新</small></div><div class="detail-meta">'+(c.purpose?'<p>用途 · '+esc(c.purpose)+'</p>':'')+(c.note?'<p>'+esc(c.note)+'</p>':'')+'</div>'+expiry(c)+'<div class="detail-actions">'+(!c.archived?(c.type==='prepaid'?'<button class="primary" id="topup">充值</button><button class="secondary" id="spend">记消费</button>':'')+'<button class="secondary" id="adjust">更新余额</button>':'')+'<button class="secondary" id="edit">编辑</button><button class="quiet" id="archive">'+(c.archived?'恢复使用':'停用卡片')+'</button></div><div class="ledger-head"><h3>记录明细</h3><span>'+c.entries.length+' 条流水</span></div>'+entries.map(entry=>'<div class="ledger-row"><div><p>'+labels[entry.kind]+(entry.note?' · '+esc(entry.note):'')+'</p><small>'+esc(entry.date)+'</small></div><strong>'+(state.settings.showBalances?(entry.cents>0?'+':'−'):'')+money(Math.abs(entry.cents))+'</strong><button class="quiet" data-remove-entry="'+esc(entry.id)+'">撤销这条</button></div>').join('')+'<p class="ledger-note">初始记录余额：'+money(c.openingCents)+'</p>');
+ if($('#topup'))$('#topup').onclick=()=>transaction(id,'topup');if($('#spend'))$('#spend').onclick=()=>transaction(id,'spend');if($('#adjust'))$('#adjust').onclick=()=>transaction(id,'adjust');$('#edit').onclick=()=>editCard(id);
+ $('#archive').onclick=async()=>{if(!c.archived&&!confirm('停用后将从在用列表收起，余额和流水继续保留。确定停用？'))return;try{await save({...state,cards:state.cards.map(x=>x.id===id?{...x,archived:!c.archived,updatedAt:Date.now()}:x)});close(true);toast(c.archived?'卡片已恢复':'卡片已停用，可在“查看停用”中找到');}catch(error){formError(error);}};
+ document.querySelectorAll('[data-remove-entry]').forEach(b=>b.onclick=async()=>{if(!confirm('撤销后会重新计算余额，确定撤销这条流水？'))return;try{const updated={...c,entries:c.entries.filter(x=>x.id!==b.dataset.removeEntry),updatedAt:Date.now()};if(balance(updated)<0)throw Error('撤销后余额会小于零，请先核对相关充值和消费记录');await save({...state,cards:state.cards.map(x=>x.id===id?updated:x)});detail(id);toast('流水已撤销，余额已更新');}catch(error){formError(error);}});
+}
+function transaction(id,kind){
+ const card=state.cards.find(c=>c.id===id);if(!card||card.archived)return;const labels={topup:'充值',spend:'记消费',adjust:'更新余额'};
+ modal(labels[kind]+' · '+card.name,'<form id="transactionForm" class="form"><label class="field">'+(kind==='adjust'?'核对后的实际余额':'本次金额')+'（元）<input name="amount" required inputmode="decimal" placeholder="0.00"><small>'+(kind==='adjust'?'会记录与当前余额的差额，保留此前流水。':'当前已记录余额 '+money(balance(card)))+'</small></label><label class="field">记录日期<input name="date" type="date" required value="'+today()+'"></label><label class="field">备注<input name="note" maxlength="300" placeholder="可选，如：剪发、充值赠送"></label><p class="inline-error" id="formError" role="alert"></p><div class="form-actions"><button class="secondary" type="button" id="cancelTransaction">取消</button><button class="primary" type="submit">保存记录</button></div></form>');
+ $('#cancelTransaction').onclick=()=>close();$('#transactionForm').onsubmit=async e=>{
+  e.preventDefault();$('#formError').textContent='';const data=new FormData(e.currentTarget);
+  try{
+   const amount=parseMoney(data.get('amount')),date=String(data.get('date')),current=balance(card);if(!validDate(date))throw Error('请选择有效日期');if(kind!=='adjust'&&amount<=0)throw Error('本次金额需要大于零');if(kind==='spend'&&(current===null||amount>current))throw Error('消费金额超过已记录余额，请先核对余额');
+   const cents=kind==='adjust'?amount-(current||0):kind==='spend'?-amount:amount;
+   if(kind==='adjust'&&current!==null&&cents===0)throw Error('余额没有变化，无需重复记录');
+   const entry={id:uid(),kind,cents,date,note:String(data.get('note')).trim(),createdAt:Date.now()},updated={...card,openingCents:card.openingCents===null?0:card.openingCents,updatedAt:Date.now(),entries:[...card.entries,entry]};
+   await save({...state,cards:state.cards.map(c=>c.id===id?updated:c)});initialForm='';detail(id);toast('已保存，余额已更新');
+  }catch(error){formError(error);}
+ };
+}
+function download(payload,name){const url=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);}
+function backupPayload(value=state){return {app:APP,version:1,exportedAt:new Date().toISOString(),state:value};}
+async function dataManagement(){
+ modal('备份与恢复','<p class="subtitle">卡片、流水与设置一起保存。文件只用于卡片簿，与小美满的备份分开。</p><div class="data-buttons"><button class="primary" id="downloadBackup">保存完整备份<small>'+state.cards.length+' 张卡片 · '+state.cards.reduce((n,c)=>n+c.entries.length,0)+' 条流水</small></button><button class="secondary" id="restoreBackup">恢复备份<small>先预览内容，确认后恢复</small></button><button class="secondary" id="downloadRecovery" hidden>下载恢复前的记录</button></div>');
+ $('#downloadBackup').onclick=()=>{download(backupPayload(),'卡片簿_备份_'+today()+'.json');toast('已生成备份，请确认文件已保存');};$('#restoreBackup').onclick=()=>$('#restoreFile').click();
+ const recovery=await read('beforeRestore');if(recovery&&$('#downloadRecovery')){$('#downloadRecovery').hidden=false;$('#downloadRecovery').onclick=()=>download(recovery,'卡片簿_恢复前记录.json');}
+}
+$('#restoreFile').onchange=async e=>{
+ const file=e.target.files[0];e.target.value='';if(!file)return;
+ try{
+  if(file.size>10*1024*1024)throw Error('文件过大，请选择卡片簿生成的 JSON 备份');const payload=JSON.parse(await file.text());if(payload.app!==APP||payload.version!==1)throw Error('这不是卡片簿的备份文件');const restored=validate(payload.state);
+  modal('确认恢复备份','<p>文件包含 '+restored.cards.length+' 张卡片、'+restored.cards.reduce((n,c)=>n+c.entries.length,0)+' 条流水。</p><p class="subtitle">生成时间：'+esc(payload.exportedAt?new Date(payload.exportedAt).toLocaleString('zh-CN'):'未知')+'</p><p class="subtitle" style="margin-top:12px">恢复会替换当前卡片簿；现有记录会先保留一份，可在备份页面下载。</p><div class="form-actions"><button class="secondary" id="cancelRestore">取消</button><button class="primary" id="confirmRestore">确认恢复</button></div><p class="inline-error" id="formError" role="alert"></p>');
+  $('#cancelRestore').onclick=()=>close(true);$('#confirmRestore').onclick=async()=>{try{await save(restored,backupPayload());$('#search').value='';$('#archived').checked=false;filter='all';render();close(true);toast('已恢复备份，恢复前记录也已保留');}catch(error){formError(error);}};
+ }catch(error){alert('无法恢复：'+error.message);}
+};
+$('#closeDialog').onclick=()=>close();$('#dialog').addEventListener('cancel',e=>{e.preventDefault();close();});$('#dialog').addEventListener('click',e=>{if(e.target!==$('#dialog'))return;const r=$('#dialog').getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close();});
+$('#addBtn').onclick=()=>editCard();$('#search').oninput=render;$('#archived').onchange=render;document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{filter=b.dataset.filter;render();});$('#dataBtn').onclick=()=>dataManagement().catch(formError);
+$('#privacy').onclick=async()=>{try{await save({...state,settings:{...state.settings,showBalances:!state.settings.showBalances}});}catch(error){alert(error.message);}};
+document.body.inert=true;
+(async()=>{database=await openDatabase();const saved=await read();state=saved?validate(saved):empty();render();document.body.inert=false;if(navigator.storage?.persist)navigator.storage.persist().catch(()=>{});})().catch(error=>{document.body.inert=false;$('.shell').innerHTML='<div class="blocked"><h1>暂时无法读取卡片</h1><p style="margin:16px 0">请不要清除浏览器数据。检查设备空间后重新打开此页。</p><button class="primary" id="reload">重新打开</button></div>';$('#reload').onclick=()=>location.reload();console.error(error);});
+})();
+</script>
+</body>
+</html>

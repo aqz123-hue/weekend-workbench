@@ -1,0 +1,18 @@
+{
+  "id": "./",
+  "name": "卡片簿",
+  "short_name": "卡片簿",
+  "description": "储蓄卡与充值卡的独立记录簿",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#edf3ef",
+  "background_color": "#edf3ef",
+  "icons": [{
+    "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23386d59'/%3E%3Cg fill='none' stroke='%23fbfcf9' stroke-width='3'%3E%3Crect x='13' y='21' width='38' height='29' rx='5'/%3E%3Cpath d='m18 21 3-8 30 8M13 31h38M21 41h9'/%3E%3C/g%3E%3C/svg%3E",
+    "sizes": "any",
+    "type": "image/svg+xml",
+    "purpose": "any"
+  }]
+}
