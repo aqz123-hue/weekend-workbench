@@ -12,33 +12,25 @@
 <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect width='192' height='192' rx='36' fill='%23C9D7E8'/><text x='96' y='120' font-size='100' text-anchor='middle'>🌿</text></svg>" />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-screen-webfont/style.css">
 <style>
-  :root{
-    --bg:#F9F6FB; --bg2:#F2EEF7;
+  :root{--bg:#F9F6FB; --bg2:#F2EEF7;
     --card:#FFFFFF;
     --ink:#3A3646; --ink-soft:#888299;
     --line:rgba(136,130,153,.18);
     --grad-a:#EED8E6; --grad-b:#C9D7E8;
     --r-card:16px; --r-pill:999px; --r-item:12px;
     --shadow:0 6px 18px rgba(60,50,90,.06);
-    --shadow-h:0 10px 24px rgba(60,50,90,.10);
-    --tint-art:#F7ECF2; --tint-body:#EAF1F0; --tint-free:#EEEAF7;
+    --shadow-h:0 10px 24px rgba(60,50,90,.10); --tint-body:#EAF1F0;
     --tint-mood:#F1ECF8; --tint-stat:#F3F0F7;
-    /* 字体：霞鹜文楷(屏幕优化版) 优先；系统降级栈保证多设备显示。
-       备选切换：若 LXGW 加载/渲染异常，把 --font-base 首选项改为 "Noto Sans SC"，
-       并加 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500&display=swap" rel="stylesheet"> */
-    --font-base:"LXGW WenKai Screen","PingFang SC","Source Han Sans SC","Noto Sans SC",system-ui,sans-serif;
-  }
-  body.dark{
-    --bg:#211E29; --bg2:#1B1822;
+
+    --font-base:"LXGW WenKai Screen","PingFang SC","Source Han Sans SC","Noto Sans SC",system-ui,sans-serif}
+  body.dark{--bg:#211E29; --bg2:#1B1822;
     --card:#2C2836;
     --ink:#ECE8F2; --ink-soft:#A79FB8;
     --line:rgba(167,159,184,.20);
     --grad-a:#6A5566; --grad-b:#46566E;
     --shadow:0 6px 18px rgba(0,0,0,.28);
-    --shadow-h:0 10px 24px rgba(0,0,0,.34);
-    --tint-art:#3A2E38; --tint-body:#2C3836; --tint-free:#322C40;
-    --tint-mood:#352E42; --tint-stat:#2C2836;
-  }
+    --shadow-h:0 10px 24px rgba(0,0,0,.34); --tint-body:#2C3836;
+    --tint-mood:#352E42; --tint-stat:#2C2836}
   *{box-sizing:border-box;margin:0;padding:0}
   html,body{overflow-x:hidden;width:100%}
   img,svg,textarea,input,select,button{max-width:100%}
@@ -88,8 +80,8 @@
   @media(max-width:560px){
     .card{padding:16px 15px}
     .card-title{margin-bottom:4px}
-    .item{padding:10px 10px;gap:8px}
-    .item .time{padding:2px 8px}
+    .item{gap:8px}
+
     .progress-top{margin-bottom:14px}
     .pill{padding:7px 12px}
     #cdPill .big{font-size:calc(13.5px * var(--text-scale,1))}
@@ -152,7 +144,7 @@
     border-radius:var(--r-pill);padding:8px 18px;border:1px solid var(--line);background:var(--card);color:var(--ink-soft)}
   .composer .acts .ok{background:linear-gradient(135deg,var(--grad-a),var(--grad-b));color:#fff;border-color:transparent}
 
-  .item{display:flex;align-items:flex-start;gap:9px;padding:11px 12px;border-radius:var(--r-item);
+  .item{padding:11px 12px;border-radius:var(--r-item);
     background:var(--bg2);margin-bottom:8px;cursor:grab;transition:.2s;border:1px solid transparent}
   .item:hover{box-shadow:var(--shadow)}
   .item.dragging{opacity:.4}
@@ -168,35 +160,32 @@
   .item .ph-dot{flex:0 0 auto;width:7px;height:7px;border-radius:50%;background:transparent;transition:.3s}
   .item .ph-dot.show{background:rgba(176,106,140,.5);animation:phhint 2.6s ease-in-out infinite}
   @keyframes phhint{0%,100%{box-shadow:0 0 0 0 rgba(176,106,140,.3)}50%{box-shadow:0 0 0 5px rgba(176,106,140,0)}}
-  .item .timer-ic{flex:0 0 auto;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);
-    background:var(--card);color:var(--ink-soft);cursor:pointer;font-size:calc(13px * var(--text-scale,1));display:grid;place-items:center;transition:.2s}
+  .item .timer-ic{flex:0 0 auto;border-radius:50%;border:1px solid var(--line);
+    background:var(--card);color:var(--ink-soft);cursor:pointer;display:grid;place-items:center;transition:.2s}
   .item .timer-ic:hover{background:linear-gradient(135deg,var(--grad-a),var(--grad-b));color:#fff;border-color:transparent}
-  .item .time{font-size:calc(11.5px * var(--text-scale,1));color:var(--ink-soft);background:var(--card);
-    padding:3px 9px;border-radius:var(--r-pill);border:1px solid var(--line);white-space:nowrap}
-  .item .ncmini{font-size:calc(10px * var(--text-scale,1));color:var(--ink-soft);white-space:nowrap}
+  .item .time{color:var(--ink-soft);background:var(--card);border-radius:var(--r-pill)}
+
   .item .photo-thumb{width:30px;height:30px;border-radius:8px;object-fit:cover;cursor:pointer;border:1px solid var(--line)}
   /* 清单：名称、计时和次数同一行；照片独立为第二行，信息不再挤成一条宽带。 */
-  .item{align-items:flex-start}
-  .item .ibody{gap:7px}
+
   .item-head{width:100%;display:flex;align-items:center;gap:8px;min-width:0}
   .item-head .name{flex:1}
   .item-actions{display:flex;align-items:center;gap:6px;flex:0 0 auto;min-width:0}
-  .item .timer-ic{width:38px;height:38px;font-size:calc(12px * var(--text-scale,1))}
-  .item .photo-entry{align-self:flex-start;min-height:36px;min-width:0;padding:0;border:0;background:transparent;
-    display:flex;align-items:center;gap:5px;color:var(--ink-soft);font:inherit;font-size:calc(11.5px * var(--text-scale,1));line-height:1;cursor:pointer}
-  .item .photo-entry .photo-thumb{width:36px;height:36px;border-radius:9px}
+
+  .item .photo-entry{min-width:0;border:0;background:transparent;align-items:center;color:var(--ink-soft);font:inherit;font-size:calc(11.5px * var(--text-scale,1));line-height:1;cursor:pointer}
+  .item .photo-entry .photo-thumb{border-radius:9px}
   .item .photo-entry .photo-count{padding-left:1px;white-space:nowrap}
   .item .photo-entry.empty-photo{padding:0 2px;color:var(--ink-soft);opacity:.82}
   .item .photo-entry.empty-photo span{border:1px dashed var(--line);border-radius:var(--r-pill);padding:6px 10px}
-  .item.done{background:var(--bg2);opacity:1}
-  .item.done .name{color:var(--ink-soft);text-decoration:line-through;text-decoration-color:rgba(136,130,153,.45);text-decoration-thickness:1px}
-  .item.done .time{opacity:.68}
+  .item.done{background:var(--bg2)}
+  .item.done .name{text-decoration-color:rgba(136,130,153,.45);text-decoration-thickness:1px}
+
   .item.done .photo-entry{opacity:1}
   @media(max-width:560px){
-    .item{padding:10px 11px;margin-bottom:7px}
+
     .item .check{width:20px;height:20px}
     .item .name{font-size:calc(15px * var(--text-scale,1))}
-    .item .timer-ic{width:36px;height:36px}
+
     .item .time{font-size:calc(11px * var(--text-scale,1));padding:3px 8px}
     .item .photo-entry{min-height:34px}
     .item .photo-entry .photo-thumb{width:34px;height:34px;border-radius:8px}
@@ -311,8 +300,7 @@
   .more-act:hover{background:var(--bg2);transform:translateY(-1px)}
   .more-act.danger{color:#c0587a;border-color:rgba(192,88,122,.3)}
   .more-act.danger:hover{background:rgba(192,88,122,.08)}
-  .m-body .mrow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
-  .m-body .mrow:first-child{border-top:none}
+
   .m-acts{display:flex;gap:10px;justify-content:flex-end}
   .m-acts button{font-family:inherit;font-size:calc(13px * var(--text-scale,1));font-weight:500;cursor:pointer;border-radius:var(--r-pill);
     padding:9px 18px;border:1px solid var(--line);background:var(--card);color:var(--ink-soft);transition:.2s}
@@ -320,9 +308,6 @@
   .m-acts button:hover{transform:translateY(-1px)}
   .m-acts .text-danger{background:transparent;border-color:transparent;color:var(--ink-soft);opacity:.55;font-size:calc(12px * var(--text-scale,1))}
   .m-acts .text-danger:hover{opacity:1;color:#c0587a;transform:none}
-  .m-mini{font-size:calc(11.5px * var(--text-scale,1));padding:5px 13px;border-radius:var(--r-pill);border:1px solid var(--line);
-    background:var(--card);color:var(--ink-soft);cursor:pointer;font-family:inherit;transition:.2s}
-  .m-mini.on{background:linear-gradient(135deg,var(--grad-a),var(--grad-b));color:#fff;border-color:transparent}
 
   /* ---------- 拍照记录 ---------- */
   .photo-entry{font:inherit;font-size:calc(12px * var(--text-scale,1));display:inline-flex;align-items:center;gap:3px;min-height:44px;min-width:44px;background:transparent;border:0;color:inherit;cursor:pointer}
@@ -342,22 +327,9 @@
   .pv-bar .del{background:rgba(220,120,140,.85);border-color:transparent}
 
   /* ---------- 阅读记录 ---------- */
-  .item .book-ic{flex:0 0 auto;width:24px;height:24px;border-radius:50%;border:1px solid var(--line);
-    background:var(--card);color:#6a5aa0;cursor:pointer;font-size:calc(12px * var(--text-scale,1));display:grid;place-items:center;transition:.2s;opacity:.7}
-  .item .book-ic:hover{opacity:1;border-color:rgba(106,90,160,.35)}
-  .item .book-ic.has{opacity:1;background:var(--tint-mood);border-color:transparent}
+
   .read-section{margin-top:15px;padding-top:15px;border-top:1px solid var(--line)}
-  .read-section .rs-title{font-size:calc(13px * var(--text-scale,1));font-weight:500;color:var(--ink);margin-bottom:10px;display:flex;align-items:center;gap:7px}
-  .read-month-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px}
-  .read-month-grid .rmg{display:flex;flex-direction:column;align-items:center;text-align:center;
-    border-radius:12px;padding:11px 6px;border:1px solid var(--line);background:var(--tint-stat)}
-  .read-month-grid .rmg .rn{font-size:calc(24px * var(--text-scale,1));font-weight:500;color:#6a5aa0;line-height:1.12}
-  .read-month-grid .rmg .rn.t{font-size:calc(17px * var(--text-scale,1))}
-  .read-month-grid .rmg .rl{font-size:calc(10.5px * var(--text-scale,1));color:var(--ink-soft);margin-top:4px;line-height:1.2}
-  .read-year-bar{display:flex;align-items:center;gap:8px;font-size:calc(12.5px * var(--text-scale,1));color:var(--ink-soft);
-    flex-wrap:wrap;padding:8px 12px;border-radius:10px;background:var(--bg2)}
-  .read-year-bar b{color:#6a5aa0;font-weight:500}
-  .read-year-bar .sep{opacity:.4}
+
   .book-pick{display:flex;flex-direction:column;gap:10px}
   .book-pick .bp-item{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:12px;
     border:1px solid var(--line);background:var(--card);cursor:pointer;transition:.2s;font-size:calc(15px * var(--text-scale,1));color:var(--ink)}
@@ -369,9 +341,7 @@
   .book-detail-row input,.book-detail-row textarea{flex:1;min-width:0;font-family:inherit;font-size:calc(16px * var(--text-scale,1));padding:10px 12px;
     border:1px solid var(--line);border-radius:10px;background:var(--bg2);color:var(--ink)}
   .book-detail-row textarea{resize:vertical;min-height:50px;line-height:1.6}
-  .book-sess-list{margin-top:10px;padding-top:10px;border-top:1px solid var(--line);max-height:180px;overflow-y:auto}
-  .book-sess-list .bs-item{display:flex;justify-content:space-between;font-size:calc(12px * var(--text-scale,1));color:var(--ink-soft);padding:4px 0}
-  .book-sess-list .bs-item b{color:var(--ink);font-weight:500}
+
   /* book modal */
   .bm-title{font-size:calc(20px * var(--text-scale,1));font-weight:500;color:var(--ink);margin-bottom:12px;line-height:1.3}
   .bm-info{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 13px;border-radius:10px;
@@ -397,12 +367,7 @@
   .bm-sess{margin-top:12px;padding-top:12px;border-top:1px solid var(--line);max-height:150px;overflow-y:auto}
   .bm-sess .bs-item{display:flex;justify-content:space-between;gap:8px;font-size:calc(12px * var(--text-scale,1));color:var(--ink-soft);padding:4px 0}
   .bm-sess .bs-item b{color:var(--ink);font-weight:500}
-  @media(max-width:560px){
-    .read-month-grid{gap:8px}
-    .read-month-grid .rmg{padding:10px 4px}
-    .read-month-grid .rmg .rn{font-size:calc(22px * var(--text-scale,1))}
-    .read-month-grid .rmg .rn.t{font-size:calc(15px * var(--text-scale,1))}
-  }
+
   /* 阅读成长看板 */
   .rb-head{display:flex;flex-direction:column;gap:2px;margin-bottom:13px}
   .rb-head .rt{font-size:calc(15px * var(--text-scale,1));font-weight:500;color:var(--ink);display:flex;align-items:center;gap:7px}
@@ -452,18 +417,16 @@
   }
   .tab.active{color:#6a5aa0;background:var(--tint-mood)}
   .tab .ticon{font-size:calc(18px * var(--text-scale,1));line-height:1}
-  body.has-tabs{padding-bottom:90px}
+
   .page{display:none}
   .page.active{display:flex;flex-direction:column;gap:18px}
 .archive-nav{margin:12px 0;display:grid;gap:8px}.archive-nav button,.archive-nav select{font:inherit;color:inherit;background:var(--card,white);border:1px solid var(--line);border-radius:10px;padding:8px;min-height:42px}.archive-nav [aria-pressed=true]{font-weight:bold;border-color:currentColor}.period-picker{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:6px}.period-picker select{width:100%;min-width:0}.archive-nav button:disabled{opacity:.4}.weekly-thumb{width:40px;height:40px;object-fit:cover;vertical-align:middle;border-radius:7px}.weekly-review>details{margin:.7em 0}.dbar summary{cursor:pointer}
-</style>
-<style>
-.item .book-ic,.item .ncmini{display:none}
-.item .time{white-space:normal;text-align:right;border:0;padding:2px 4px}
+
+.item .time{text-align:right;border:0}
 .item.done{opacity:1}.item.done .name{color:var(--ink);text-decoration:none}.item.done .time{opacity:1}
 .item .photo-entry{display:inline-flex}
 
-.wish-group>summary{cursor:pointer;padding:8px 2px;color:var(--ink-soft);font-size:calc(13px * var(--text-scale,1))}
+.wish-group>summary{cursor:pointer;padding:8px 2px;color:var(--ink-soft)}
 .wish-group{margin-top:8px}
 .book-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.book-add,.book-actions button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;min-height:40px;padding:7px 12px}
 .book-summary{display:flex;gap:10px;flex-wrap:wrap;color:var(--ink-soft);font-size:calc(13px * var(--text-scale,1));margin:10px 0}
@@ -471,18 +434,17 @@
 .book-detail-row-compact{display:grid;gap:6px;margin:12px 0}.book-detail-row-compact input,.book-detail-row-compact textarea{font:inherit;font-size:calc(16px * var(--text-scale,1));width:100%;padding:9px;box-sizing:border-box}
 .timer-floating{position:fixed;bottom:74px;left:12px;right:12px;z-index:35;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;box-shadow:0 4px 18px #0002;padding:8px 12px;display:flex;align-items:center;gap:8px}
 .timer-floating[hidden]{display:none}.timer-floating button{font:inherit;border:1px solid var(--line);background:var(--bg2);color:var(--ink);border-radius:9px;min-height:38px;padding:6px 10px}.timer-floating span{flex:1;min-width:0}
-</style>
-<style>
+
 /* 清单的照片仅在已有记录时显示：首行是事项、计时与累计，照片紧随在下一行。 */
 .item{display:flex;align-items:flex-start;gap:9px}
-.item .check{margin-top:1px}
+
 .item .ibody{flex:1;min-width:0;display:flex;flex-direction:column;gap:7px}
 .item .item-head{width:100%;display:flex;align-items:center;gap:8px;min-width:0}
 .item .item-head .name{flex:1;overflow-wrap:anywhere}
 .item .item-actions{display:flex;align-items:center;gap:6px;flex:0 0 auto}
-.item .timer-ic{width:38px;height:38px}
+
 .item .time{white-space:nowrap}
-.item .photo-entry{align-self:flex-start;min-height:36px;padding:0}
+.item .photo-entry{align-self:flex-start;padding:0}
 .item:not(.has-photos) .photo-entry{display:none}
 @media(max-width:560px){
   .item{display:flex;padding:10px 11px;margin-bottom:7px}.item .timer-ic{width:36px;height:36px}
@@ -786,7 +748,7 @@ body.has-tabs{padding-bottom:calc(110px + env(safe-area-inset-bottom,0px))}
   </nav>
   <div id="timerFloating" class="timer-floating" hidden><span id="timerFloatingLabel"></span><button type="button" id="timerFloatingToggle">暂停</button><button type="button" id="timerFloatingOpen">查看</button></div>
 
-  <div class="foot">小美满 · v2.12.1 · 所有数据保存在本机，私密安全</div>
+  <div class="foot">小美满 · v2.12.2 · 所有数据保存在本机，私密安全</div>
 </div>
 
 <!-- 柔和弹窗 -->
@@ -982,19 +944,9 @@ document.body.classList.add('has-tabs');
   });
 })();
 
-/* ── Service Worker 已移除 ──
-   iOS Web Clip 会将 SW 缓存独立存储，即使服务端更新，旧缓存仍会被反复加载，
-   导致「填内容→过一会→回退到旧版本」的死循环。移除 SW 后，每次打开都从网络
-   拉取最新页面，彻底解决此问题。数据持久化仍由 localStorage + IndexedDB 双层保护。 */
-
-/* ── 数据持久化：localStorage + IndexedDB 双层保护 ──
-   iOS Safari 可能在存储压力大时清除 localStorage。IndexedDB 属于不同存储类别，
-   被清除概率更低。每次写入 localStorage 时异步镜像到 IndexedDB。启动时如果发现
-   localStorage 丢失但 IndexedDB 有数据，自动恢复。 */
-
 /* ── iOS 数据恢复：localStorage 被清除时从 IndexedDB 自动恢复 ── */
 await (async function restoreFromIDB() {
-  // 使用专用的初始化标记检测（而非业务数据 wb_wishes，避免无心愿时误判丢失）
+  // 只补回缺失的轻量字段；照片和归档由 loadArchiveData 加载。
   const data=await _idb.readBackup();assertEditor();
   for(const [key,raw] of Object.entries(data)){
     if(key.startsWith('wb_')&&!isArchiveStorage(key)&&localStorage.getItem(key)===null) localStorage.setItem(key,raw);
@@ -1054,7 +1006,7 @@ function buildItem(w){
   const time = w.min>0?`${w.min}min`:'自由';
   const activity=sessionsForWish(w).filter(s=>weekKey(new Date(s.ts))===weekKey(new Date())).sort((a,b)=>Number(a.ts)-Number(b.ts));
   const minutes=activity.reduce((sum,s)=>sum+Number(s.mins||0),0);
-  const activityPictures=activity.flatMap(s=>s.photos||activityPhotos[s.id]||[]);
+  const activityPictures=activity.flatMap(picturesFor);
   const projectPictures=isCurrentWeekOpen()?(photos[w.id]||[]):[];
   const photoCount=projectPictures.length+activityPictures.length;
   const previewPictures=projectPictures.map((url,index)=>({url,date:null,projectIndex:index})).concat(activity.slice().reverse().flatMap(s=>picturesFor(s).map((url,index)=>({url,date:localDateValue(new Date(s.ts)).slice(5),id:s.id,index})))).slice(0,3);
@@ -1068,10 +1020,8 @@ function buildItem(w){
       <div class="item-head">
         <button type="button" class="name wish-title" title="${esc(w.name)}：更多操作" aria-label="${esc(w.name)}，更多操作"><span class="wish-name-text">${esc(w.name)}</span><span class="ph-dot${needPhoto?' show':''}"></span></button>
         <div class="item-actions">
-          ${isReadingWish(w)&&readingHint(w.name)?`<span class="book-ic has" title="阅读记录">📖</span>`:''}
           <button type="button" class="timer-ic" title="点击直接启动计时器" aria-label="启动 ${esc(w.name)} 计时">⏱</button>
           <span class="time">${dispTime}</span>
-          ${w.count===false?'<span class="ncmini">不计入</span>':''}
         </div>
       </div>
       <div class="wish-media"><button type="button" class="photo-entry${photoCount?'':' empty-photo'}" aria-label="${photoCount?'查看本周照片，共 '+photoCount+' 张':'添加照片'}">${previewPictures.length?previewPictures.map((p,i)=>`<span class="photo-pair"><img class="photo-thumb" ${p.id?`data-preview-session="${esc(p.id)}" data-preview-index="${p.index}"`:`data-preview-project-index="${p.projectIndex}"`} loading="lazy" src="${esc(p.url)}" alt="${esc(w.name)} 照片 ${i+1}">${p.date?`<small>${esc(p.date)}</small>`:''}</span>`).join('')+'<span class="photo-count">'+photoCount+'张</span>':'<span>📷 添加照片</span>'}</button><button class="wish-photo-add" type="button" aria-label="为 ${esc(w.name)} 添加照片">＋ 照片</button></div>
@@ -1103,10 +1053,8 @@ function buildItem(w){
     viewPhotos(urls,0,null,()=>{hideModal();pickPhotos(w.id);});
   };
   el.querySelector('.wish-photo-add').onclick=e=>{e.stopPropagation();const recent=activity.at(-1);if(recent)pickSessionPhotos(recent.id);else pickPhotos(w.id);};
-  const bookIc=el.querySelector('.book-ic');
-  if(bookIc)bookIc.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();openBookModal(w.bookId,w);});
   el.addEventListener('click',e=>{
-    if(e.target.closest('.check')||e.target.closest('.timer-ic')||e.target.closest('.photo-entry')||e.target.closest('.book-ic')||e.target.closest('.wish-photo-add'))return;
+    if(e.target.closest('.check')||e.target.closest('.timer-ic')||e.target.closest('.photo-entry')||e.target.closest('.wish-photo-add'))return;
     openItemMore(w);
   });
   el.addEventListener('dragstart',e=>{dragId=w.id;el.classList.add('dragging');e.dataTransfer.effectAllowed='move';});
@@ -3003,8 +2951,6 @@ function organizeWeek(previousWeek){
   }
 })();
 
-/* ---------- 底部 Tab 切换（已上移到脚本开头，保证数据出错时也能点击） ---------- */
-
 /* ---------- 暗色模式 ---------- */
 const dark=store.get('dark',false);
 if(dark)document.body.classList.add('dark');
@@ -3045,7 +2991,7 @@ if(!$('#mask').classList.contains('show'))await checkNewWeek();
 updateWeekState();
 document.body.inert=false;
 })().catch(error=>{
-  if(editorRetired||error.code==='READ_ONLY_PAGE'){showReadOnly('此页已停止保存，请关闭其他工作台页面后重新打开。');return;}
+  if(document.getElementById('otherTabNotice'))return;
   document.body.inert=false;
   document.body.innerHTML='<main style="padding:24px">数据读取失败。请不要清除浏览器数据，检查设备空间后重新打开工作台。</main>';
   console.error(error);
