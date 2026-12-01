@@ -643,6 +643,15 @@ body[data-skin="lavender"] .season-canopy{display:none}
 @media(max-width:560px){.season-canopy{background-position:28% center}}
 @media(prefers-reduced-motion:reduce){.season-canopy{animation:none}}
 
+
+/* Lower-right foliage moves independently; the bench remains stationary. */
+.season-grass{position:absolute;inset:-8px;background-image:var(--scene-image);background-size:cover;background-position:center;mask-image:linear-gradient(to top,#000 0%,rgba(0,0,0,.85) 16%,transparent 38%);mask-composite:intersect;-webkit-mask-image:linear-gradient(to top,#000 0%,rgba(0,0,0,.85) 16%,transparent 38%),linear-gradient(to right,transparent 25%,#000 55%);-webkit-mask-composite:source-in;transform-origin:70% 100%;animation:grass-breeze 5.5s ease-in-out infinite alternate;opacity:.9}
+body[data-skin="winter"] .season-grass,body[data-skin="lavender"] .season-grass{display:none}
+body[data-skin="autumn"] .season-motion i{width:17px;height:23px;filter:drop-shadow(0 1px 1px rgba(80,40,10,.15))}
+@keyframes grass-breeze{from{transform:skewX(-.65deg) translate3d(-2px,0,0)}to{transform:skewX(.8deg) translate3d(3px,-1px,0)}}
+@media(max-width:560px){.season-grass{background-position:28% center}}
+@media(prefers-reduced-motion:reduce){.season-grass{animation:none}}
+
 </style>
 </head>
 <body>
@@ -3119,6 +3128,7 @@ applyAppearance();
 const seasonMotion=document.createElement('div');
 seasonMotion.className='season-motion';seasonMotion.setAttribute('aria-hidden','true');
 const seasonCanopy=document.createElement('div');seasonCanopy.className='season-canopy';seasonMotion.append(seasonCanopy);
+const seasonGrass=document.createElement('div');seasonGrass.className='season-grass';seasonMotion.append(seasonGrass);
 for(let i=0;i<14;i++){const particle=document.createElement('i');particle.style.setProperty('--x',((i*37)%100)+'%');particle.style.setProperty('--duration',(17+i%6*3)+'s');particle.style.setProperty('--delay',(-i*3.7)+'s');seasonMotion.append(particle)}
 const seasonWater=document.createElement('div');seasonWater.className='season-water';seasonMotion.append(seasonWater);document.body.append(seasonMotion);
 
