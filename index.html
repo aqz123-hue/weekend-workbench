@@ -634,6 +634,15 @@ body.dark .season-motion{filter:brightness(.7)}
 @keyframes season-water{from{transform:translate3d(-18px,0,0) scaleX(1);opacity:.35}to{transform:translate3d(22px,12px,0) scaleX(1.04);opacity:.7}}
 @media(prefers-reduced-motion:reduce){.season-motion{display:none}}
 
+
+/* A feathered copy of the illustration moves only around the upper canopy. */
+.season-canopy{position:absolute;inset:-8px;background-image:var(--scene-image);background-size:cover;background-position:center;mask-image:linear-gradient(to bottom,#000 0%,rgba(0,0,0,.85) 16%,transparent 42%);transform-origin:50% 0;animation:canopy-breeze 9s ease-in-out infinite alternate;opacity:.85}
+body[data-skin="winter"] .season-canopy{animation-duration:15s}
+body[data-skin="lavender"] .season-canopy{display:none}
+@keyframes canopy-breeze{0%{transform:rotate(-.16deg) translate3d(-1px,0,0)}50%{transform:rotate(.08deg) translate3d(1px,.5px,0)}100%{transform:rotate(.22deg) translate3d(2px,0,0)}}
+@media(max-width:560px){.season-canopy{background-position:28% center}}
+@media(prefers-reduced-motion:reduce){.season-canopy{animation:none}}
+
 </style>
 </head>
 <body>
@@ -3109,6 +3118,7 @@ applyAppearance();
 /* Local decorative animation; no weather requests or location access. */
 const seasonMotion=document.createElement('div');
 seasonMotion.className='season-motion';seasonMotion.setAttribute('aria-hidden','true');
+const seasonCanopy=document.createElement('div');seasonCanopy.className='season-canopy';seasonMotion.append(seasonCanopy);
 for(let i=0;i<14;i++){const particle=document.createElement('i');particle.style.setProperty('--x',((i*37)%100)+'%');particle.style.setProperty('--duration',(17+i%6*3)+'s');particle.style.setProperty('--delay',(-i*3.7)+'s');seasonMotion.append(particle)}
 const seasonWater=document.createElement('div');seasonWater.className='season-water';seasonMotion.append(seasonWater);document.body.append(seasonMotion);
 
