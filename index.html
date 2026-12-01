@@ -659,6 +659,20 @@ body[data-skin="summer"] .season-grass{display:none}
 @media(max-width:560px){.season-water-image{background-position:28% center}}
 @media(prefers-reduced-motion:reduce){.season-water{display:none}}
 
+
+/* Make illustration movement visible across all four seasonal scenes. */
+.season-motion{z-index:0}
+.wrap{position:relative;z-index:1}
+.season-canopy{opacity:1;filter:url(#foliage-flow);animation:canopy-visible 6s ease-in-out infinite alternate}
+.season-grass{opacity:1;filter:url(#foliage-flow);animation:grass-visible 4.5s ease-in-out infinite alternate}
+body[data-skin="winter"] .season-canopy{animation:canopy-visible 9s ease-in-out infinite alternate}
+body[data-skin="winter"] .season-motion i{width:7px;height:7px}
+.season-water-image{filter:url(#lake-flow);animation:lake-visible 5s ease-in-out infinite alternate}
+@keyframes canopy-visible{from{transform:rotate(-.5deg) translate3d(-4px,0,0)}to{transform:rotate(.65deg) translate3d(5px,2px,0)}}
+@keyframes grass-visible{from{transform:skewX(-1.2deg) translate3d(-5px,0,0)}to{transform:skewX(1.5deg) translate3d(6px,-2px,0)}}
+@keyframes lake-visible{from{transform:translate3d(-4px,0,0) scaleX(1.005)}to{transform:translate3d(5px,-2px,0) scaleX(1.012)}}
+@media(prefers-reduced-motion:reduce){.season-motion{display:none}.season-canopy,.season-grass,.season-water-image{animation:none}}
+
 </style>
 </head>
 <body>
@@ -3139,7 +3153,7 @@ const seasonGrass=document.createElement('div');seasonGrass.className='season-gr
 for(let i=0;i<14;i++){const particle=document.createElement('i');particle.style.setProperty('--x',((i*37)%100)+'%');particle.style.setProperty('--duration',(17+i%6*3)+'s');particle.style.setProperty('--delay',(-i*3.7)+'s');seasonMotion.append(particle)}
 const lakeFilters=document.createElementNS('http://www.w3.org/2000/svg','svg');
 lakeFilters.setAttribute('width','0');lakeFilters.setAttribute('height','0');lakeFilters.setAttribute('aria-hidden','true');lakeFilters.style.position='absolute';
-lakeFilters.innerHTML='<defs><filter id="lake-flow" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".012 .065" numOctaves="1" seed="9" result="ripples"><animate attributeName="baseFrequency" values=".012 .065;.018 .085;.012 .065" dur="9s" repeatCount="indefinite"/></feTurbulence><feDisplacementMap in="SourceGraphic" in2="ripples" scale="11" xChannelSelector="R" yChannelSelector="G"/></filter></defs>';
+lakeFilters.innerHTML='<defs><filter id="foliage-flow" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".009 .018" numOctaves="1" seed="4" result="wind"><animate attributeName="baseFrequency" values=".009 .018;.014 .024;.009 .018" dur="6s" repeatCount="indefinite"/></feTurbulence><feDisplacementMap in="SourceGraphic" in2="wind" scale="8" xChannelSelector="R" yChannelSelector="G"/></filter><filter id="lake-flow" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".012 .065" numOctaves="1" seed="9" result="ripples"><animate attributeName="baseFrequency" values=".012 .065;.018 .085;.012 .065" dur="9s" repeatCount="indefinite"/></feTurbulence><feDisplacementMap in="SourceGraphic" in2="ripples" scale="11" xChannelSelector="R" yChannelSelector="G"/></filter></defs>';
 document.body.append(lakeFilters);
 const seasonWater=document.createElement('div');seasonWater.className='season-water';
 const waterImage=document.createElement('div');waterImage.className='season-water-image';seasonWater.append(waterImage);seasonMotion.append(seasonWater);document.body.append(seasonMotion);
